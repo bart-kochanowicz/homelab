@@ -14,6 +14,10 @@ locals {
       interface_ip = "10.0.100.12"
       public_key   = var.vpn_peer_public_keys["windowspc-01"]
     }
+    ipad-01 = {
+      interface_ip = "10.0.100.13"
+      public_key   = var.vpn_peer_public_keys["ipad-01"]
+    }
   }
 
   vpn_client_routes = sort(concat(

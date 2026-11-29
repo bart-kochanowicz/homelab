@@ -52,6 +52,7 @@ class SkillTests(unittest.TestCase):
             "seal-secret",
             "terraform-plan-review",
             "unifi-reservations",
+            "unifi-wireguard-peers",
         }
         for skill in self.skill_dirs():
             if skill.name in authored or skill.name.startswith("openspec-"):
