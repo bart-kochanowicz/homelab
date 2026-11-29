@@ -116,6 +116,7 @@ variables {
     macbook-01   = "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo="
     iphone-01    = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA="
     windowspc-01 = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA="
+    ipad-01      = "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDA="
   }
   controller = { url = "https://unifi.example.internal" }
   unifi_auth = { username = "test-only", password = "test-only" } # gitleaks:allow -- mock provider input
