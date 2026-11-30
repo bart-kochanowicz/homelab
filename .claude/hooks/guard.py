@@ -54,6 +54,11 @@ PRIVATE_PATHS = (
     ),
     (r"(^|/)\.backups(/|$)", "holds local backup material"),
     (r"(^|/)[^/]+\.(restic-password|pem|key)$", "is key material"),
+    (r"(^|/)[^/]+\.credentials$", "is a Garage credentials profile"),
+    (
+        r"(^|/)srv/terraform/semaphore-runner/(home|inputs)(/|$)",
+        "holds the Semaphore runner's token and read-only credentials",
+    ),
 )
 LOCAL_INPUTS = r"(^|/)[^/]+\.tfvars(\.json)?$"
 

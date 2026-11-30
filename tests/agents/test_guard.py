@@ -158,6 +158,10 @@ class LiveChangeTests(unittest.TestCase):
                 "cat .secrets/terraform/garage.credentials",
                 "grep token terraform/unifi/terraform.tfvars",
                 "terraform -chdir=terraform/unifi init -migrate-state",
+                "ssh houston-01 'sudo cat /srv/terraform/semaphore-runner/home/runner-token'",
+                "ssh houston-01 sudo cat /srv/terraform/semaphore-runner/home/garage-readonly.credentials",
+                "ssh houston-01 'sudo ls /srv/terraform/semaphore-runner/inputs'",
+                "ssh houston-01 cat /srv/terraform/workspaces/garage-readonly.credentials",
             ],
         )
 
@@ -186,6 +190,9 @@ class PrivateFileTests(unittest.TestCase):
                 "talos/talosconfig",
                 "infra/unifi/private/leox.txt",
                 "system/backups/server.key",
+                "/srv/terraform/semaphore-runner/home/runner-token",
+                "/srv/terraform/semaphore-runner/inputs/unifi.tfvars",
+                "/srv/terraform/workspaces/garage-readonly.credentials",
             ):
                 with self.subTest(tool=tool, path=path):
                     self.assertEqual(decision(tool, {"file_path": path}), "deny")
