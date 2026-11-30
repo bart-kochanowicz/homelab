@@ -34,6 +34,21 @@ spec:
           path:
             type: RegularExpression
             value: "^/api/v2/servers(/[^?]*)?([?].*)?$"
+      # Houston's Semaphore runner registers, polls and reports on one path.
+      - name: houston-semaphore-runner
+        action: Allow
+        principal:
+          clientCIDRs:
+            - 10.0.70.10/32
+          headers:
+            - name: ":authority"
+              values:
+                - semaphore.thecavespace.net
+                - semaphore.thecavespace.net:443
+        operation:
+          path:
+            type: RegularExpression
+            value: "^/api/internal/runners([?].*)?$"
       - name: vault-dex-oidc
         action: Allow
         principal:

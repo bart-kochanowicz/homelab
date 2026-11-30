@@ -84,6 +84,25 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: n8n
+    - name: semaphore
+      hostname: semaphore.thecavespace.net
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: private-admin-tls
+      allowedRoutes:
+        kinds:
+          - group: gateway.networking.k8s.io
+            kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: semaphore
     - name: grafana
       hostname: grafana.thecavespace.net
       port: 443

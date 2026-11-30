@@ -163,6 +163,8 @@ tests:
         values: '1+0x1500'
       - series: 'kube_namespace_created{namespace="monitoring"}'
         values: '1+0x1500'
+      - series: 'kube_namespace_created{namespace="semaphore"}'
+        values: '1+0x1500'
       - series: 'k8up_backup_condition_transition_time_seconds{namespace="home-assistant",name="ha-success",type="Completed",status="True",reason="Succeeded"}'
         values: '60+60x1500'
       - series: 'k8up_backup_condition_transition_time_seconds{namespace="n8n",name="n8n-success",type="Completed",status="True",reason="Succeeded"}'
@@ -172,6 +174,8 @@ tests:
         eval_time: 25h
         exp_samples:
           - labels: 'ALERTS{alertname="HoustonPvcBackupMissing",alertstate="firing",namespace="monitoring",severity="warning"}'
+            value: 1
+          - labels: 'ALERTS{alertname="HoustonPvcBackupMissing",alertstate="firing",namespace="semaphore",severity="warning"}'
             value: 1
       - expr: count(ALERTS{alertname=~"HoustonPvcBackupStale|HoustonPvcBackupFailed",alertstate="firing"}) or vector(0)
         eval_time: 25h

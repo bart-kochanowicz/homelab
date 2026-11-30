@@ -316,6 +316,11 @@ class GrafanaGatewayTests(GatewayTestCase):
                 for block in rule["toPorts"]
                 for port in block["ports"]
             )
+            and any(
+                peer.get("matchLabels", {}).get("k8s:io.kubernetes.pod.namespace")
+                == "monitoring"
+                for peer in rule.get("toEndpoints", [])
+            )
         ]
         self.assertEqual(
             egress,

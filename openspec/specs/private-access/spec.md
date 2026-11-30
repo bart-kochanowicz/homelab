@@ -30,7 +30,15 @@ networks, plus the narrow exceptions its SecurityPolicy names.
 
 #### Scenario: Houston calls the Crafty API
 - **WHEN** Houston requests a path under `/api/v2/servers` on the Crafty hostname
-- **THEN** the gateway allows it, and denies Houston every other path and hostname
+- **THEN** the gateway allows it, and denies Houston every other Crafty path
+
+#### Scenario: Houston's Semaphore runner polls the server
+- **WHEN** Houston requests a Semaphore runner API path on the Semaphore hostname
+- **THEN** the gateway allows it, and denies Houston the Semaphore UI, login and every other Semaphore API path
+
+#### Scenario: Houston opens another admin hostname
+- **WHEN** Houston requests any Admin gateway hostname other than Crafty and Semaphore
+- **THEN** the gateway denies the request
 
 ### Requirement: Default-deny pod networking
 Each application namespace whose workloads accept connections SHALL deny

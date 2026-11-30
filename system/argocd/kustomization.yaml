@@ -35,4 +35,5 @@ resources:
   - network-policies.yaml
   - home-assistant-reloader.yaml
   - n8n-reloader.yaml
+  - semaphore-reloader.yaml
   - vault.yaml

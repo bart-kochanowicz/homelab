@@ -7,6 +7,7 @@ shown where only part of a claim is copied.
 | --- | --- | --- | --- | --- |
 | Home Assistant | `home-assistant-data-nvme` | Houston / K8up | Daily 03:00 | 7 daily, 4 weekly, 3 monthly |
 | n8n | `n8n-data-nvme` | Houston / K8up | Daily 03:00 | 7 daily, 4 weekly, 3 monthly |
+| Semaphore | `semaphore-data-nvme` | Houston / K8up | Daily 03:00 | 7 daily, 4 weekly, 3 monthly |
 | Grafana | `grafana-data-nvme` | Houston / K8up | Daily 03:00 | 7 daily, 4 weekly, 3 monthly |
 | Crafty panel | `crafty-data-nvme`, `app-config/` | Houston / K8up | Monday 03:00 | 1 daily, 4 weekly |
 | Minecraft ATM10 8.3 | `crafty-data-nvme`, `servers/<server-id>/` | Worker SATA / ZIP | Monday 03:00 | 4 latest archives |
@@ -102,6 +103,7 @@ Set `backup_namespace` and `database` from this table; the example uses n8n:
 | --- | --- | --- |
 | Home Assistant | `home-assistant` | `home-assistant_v2.db`, `zigbee.db` |
 | n8n | `n8n` | `database.sqlite` |
+| Semaphore | `semaphore` | `database.sqlite` |
 | Grafana | `monitoring` | `grafana.db` |
 | Crafty panel | `crafty-controller` | `db/crafty.sqlite` |
 

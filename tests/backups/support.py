@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATABASES: dict[str, tuple[str, ...]] = {
     "home-assistant": ("home-assistant_v2.db", "zigbee.db"),
     "n8n": ("database.sqlite",),
+    "semaphore": ("database.sqlite",),
     "monitoring": ("grafana.db",),
     "crafty-controller": ("db/crafty.sqlite",),
 }

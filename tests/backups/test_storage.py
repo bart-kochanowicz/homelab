@@ -52,6 +52,52 @@ class PvcStorageTests(PvcBackupTestCase):
                 if not allowed:
                     self.assertIn("reserved for Crafty backups", result.stderr)
 
+    def test_application_volumes_are_owned_by_their_workload_user(self):
+        script = subprocess.run(
+            [
+                "yq",
+                ".data.setup",
+                str(ROOT / "system/local-path-provisioner/configmap.yaml"),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        calls = self.root / "owner-calls"
+        commands = self.root / "owner-bin"
+        commands.mkdir()
+        for command in ("mkdir", "chown"):
+            executable = commands / command
+            executable.write_text('#!/bin/sh\nprintf "%s\\n" "$0 $*" >> "$CALLS"\n')
+            executable.chmod(0o700)
+        cases = {
+            "/var/mnt/nvme/n8n/n8n-data-nvme/pvc-test": "1000:1000",
+            "/var/mnt/nvme/semaphore/semaphore-data-nvme/pvc-test": "1001:1001",
+            "/var/mnt/nvme/pvc-test_semaphore_semaphore-data-nvme": "1001:1001",
+            "/var/mnt/nvme/other/data/pvc-test": "0:0",
+        }
+        for path, owner in cases.items():
+            with self.subTest(path=path):
+                calls.unlink(missing_ok=True)
+                subprocess.run(
+                    ["sh", "-ec", script],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    env=os.environ
+                    | {
+                        "VOL_DIR": path,
+                        "CALLS": str(calls),
+                        "PATH": str(commands) + os.pathsep + os.environ["PATH"],
+                    },
+                )
+                chown = [
+                    line.split(" ", 1)[1]
+                    for line in calls.read_text().splitlines()
+                    if line.split(" ", 1)[0].endswith("/chown")
+                ]
+                self.assertEqual(chown, [f"{owner} {path}"])
+
     def test_crafty_sata_claim_is_mounted_only_as_backups(self):
         rendered = subprocess.run(
             ["kustomize", "build", str(ROOT / "apps/crafty-controller")],

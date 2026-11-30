@@ -214,7 +214,7 @@ spec:
           expr: |
             max by (namespace) (
               k8up_backup_condition_transition_time_seconds{
-                namespace=~"home-assistant|n8n|monitoring|crafty-controller",
+                namespace=~"home-assistant|n8n|semaphore|monitoring|crafty-controller",
                 type="Completed",status="True",reason="Succeeded"
               }
             )
@@ -222,12 +222,12 @@ spec:
           expr: |
             max by (namespace) (
               k8up_backup_condition_transition_time_seconds{
-                namespace=~"home-assistant|n8n|monitoring|crafty-controller",
+                namespace=~"home-assistant|n8n|semaphore|monitoring|crafty-controller",
                 type="Completed",status="True",reason!="Succeeded"
               }
               or
               k8up_backup_condition_transition_time_seconds{
-                namespace=~"home-assistant|n8n|monitoring|crafty-controller",
+                namespace=~"home-assistant|n8n|semaphore|monitoring|crafty-controller",
                 type="PreBackupPodReady",status="False",
                 reason!~"Waiting|Ready|NoPreBackupPodsFound|Finished|Succeeded"
               }
@@ -251,7 +251,7 @@ spec:
             description: 'Inspect K8up Backup resources in {{ $labels.namespace }}, including the PreBackupPod initialization.'
         - alert: HoustonPvcBackupMissing
           expr: |
-            kube_namespace_created{namespace=~"home-assistant|n8n|monitoring|crafty-controller"}
+            kube_namespace_created{namespace=~"home-assistant|n8n|semaphore|monitoring|crafty-controller"}
             unless on(namespace) homelab:backup_last_success_timestamp_seconds
           for: 24h
           labels:
@@ -279,7 +279,7 @@ spec:
           expr: |
             (
               time() - k8up_backup_created_timestamp_seconds{
-                namespace=~"home-assistant|n8n|monitoring|crafty-controller"
+                namespace=~"home-assistant|n8n|semaphore|monitoring|crafty-controller"
               } > 1800
               unless on(namespace, name)
               k8up_backup_condition_transition_time_seconds{type="Completed",status="True"}

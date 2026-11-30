@@ -17,6 +17,11 @@ applications:
   uid: 1000
   gid: 1000
   excludeLog: n8nEventLog*.log
+- namespace: semaphore
+  pvc: semaphore-data-nvme
+  database: database.sqlite
+  uid: 1001
+  gid: 1001
 - namespace: monitoring
   pvc: grafana-data-nvme
   database: grafana.db

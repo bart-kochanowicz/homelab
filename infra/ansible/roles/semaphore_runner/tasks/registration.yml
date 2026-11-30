@@ -1,0 +1,78 @@
+---
+- name: Check whether this runner is registered
+  ansible.builtin.stat:
+    path: /srv/terraform/semaphore-runner/home/runner-token
+  register: semaphore_runner_token_file
+
+- name: Report that the runner stays stopped until registration
+  ansible.builtin.debug:
+    msg: >-
+      The runner is not registered and stays stopped. Set
+      SEMAPHORE_RUNNER_REGISTRATION_TOKEN on the controller and apply this
+      role again once {{ semaphore_runner_server_url }} is reachable.
+  when:
+    - not semaphore_runner_token_file.stat.exists
+    - lookup('ansible.builtin.env', 'SEMAPHORE_RUNNER_REGISTRATION_TOKEN') | length == 0
+
+- name: Register the runner with the Semaphore server
+  ansible.builtin.command:
+    argv:
+      - "/srv/terraform/tools/semaphore-{{ semaphore_runner_version }}/semaphore"
+      - runner
+      - register
+      - --stdin-registration-token
+      - --enabled
+      - --name
+      - "{{ semaphore_runner_name }}"
+      - --config
+      - /etc/semaphore-runner/config.json
+    stdin: "{{ lookup('ansible.builtin.env', 'SEMAPHORE_RUNNER_REGISTRATION_TOKEN') }}"
+    creates: /srv/terraform/semaphore-runner/home/runner-token
+  become: true
+  become_user: semaphore-runner-svc
+  environment:
+    HOME: /srv/terraform/semaphore-runner/home
+    TMPDIR: /srv/terraform/semaphore-runner/tmp
+  no_log: true
+  when:
+    - not semaphore_runner_token_file.stat.exists
+    - not ansible_check_mode
+    - lookup('ansible.builtin.env', 'SEMAPHORE_RUNNER_REGISTRATION_TOKEN') | length > 0
+
+- name: Re-check the runner registration
+  ansible.builtin.stat:
+    path: /srv/terraform/semaphore-runner/home/runner-token
+  register: semaphore_runner_token_file
+
+- name: Keep the runner token private
+  ansible.builtin.file:
+    path: /srv/terraform/semaphore-runner/home/runner-token
+    state: file
+    owner: semaphore-runner-svc
+    group: semaphore-runner-svc
+    mode: '0600'
+  when: semaphore_runner_token_file.stat.exists
+
+- name: Install the Ansible-managed runner service
+  ansible.builtin.template:
+    src: semaphore-runner.service.j2
+    dest: /etc/systemd/system/semaphore-runner.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Semaphore runner
+
+- name: Verify the runner unit before service activation
+  ansible.builtin.command: /usr/bin/systemd-analyze verify /etc/systemd/system/semaphore-runner.service
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Enable and start the registered runner
+  ansible.builtin.systemd_service:
+    name: semaphore-runner.service
+    daemon_reload: true
+    enabled: true
+    state: started
+  when:
+    - semaphore_runner_token_file.stat.exists
+    - not ansible_check_mode

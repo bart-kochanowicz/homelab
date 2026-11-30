@@ -1,0 +1,9 @@
+---
+- name: Restart Semaphore runner
+  ansible.builtin.systemd_service:
+    name: semaphore-runner.service
+    daemon_reload: true
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - semaphore_runner_token_file.stat.exists | default(false)

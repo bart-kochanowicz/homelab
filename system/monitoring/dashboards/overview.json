@@ -379,7 +379,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (namespace,deployment) (kube_deployment_status_replicas_available{namespace=~\"home-assistant|crafty-controller|n8n|private-home|private-admin|monitoring\"})",
+          "expr": "sum by (namespace,deployment) (kube_deployment_status_replicas_available{namespace=~\"home-assistant|crafty-controller|n8n|semaphore|private-home|private-admin|monitoring\"})",
           "legendFormat": "{{namespace}} / {{deployment}}",
           "range": true,
           "instant": false

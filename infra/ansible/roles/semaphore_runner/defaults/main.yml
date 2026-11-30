@@ -1,0 +1,11 @@
+---
+semaphore_runner_enabled: false
+semaphore_runner_server_url: https://semaphore.thecavespace.net
+semaphore_runner_name: "{{ inventory_hostname }}"
+semaphore_runner_memory_max: 768M
+# Absolute controller paths to the private, mode-0600 input files for each
+# Terraform root. Supply them from an ignored file such as
+# .secrets/semaphore-runner.yml; the files hold read-only provider credentials.
+semaphore_runner_tfvars_sources:
+  cloudflare: ''
+  unifi: ''

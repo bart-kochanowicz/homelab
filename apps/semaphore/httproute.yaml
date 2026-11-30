@@ -1,0 +1,25 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: semaphore
+  namespace: semaphore
+  labels:
+    app.kubernetes.io/name: semaphore
+    app.kubernetes.io/part-of: homelab
+spec:
+  parentRefs:
+    - name: private-admin
+      namespace: private-admin
+      sectionName: semaphore
+  hostnames:
+    - semaphore.thecavespace.net
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: semaphore
+          port: 3000
+      timeouts:
+        request: 0s
