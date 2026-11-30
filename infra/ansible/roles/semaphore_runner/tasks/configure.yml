@@ -181,7 +181,7 @@
 - name: Require the pinned Semaphore version
   ansible.builtin.assert:
     that:
-      - semaphore_runner_installed_version.stdout is match('^v' ~ (semaphore_runner_version | regex_escape) ~ '(-|$)')
+      - semaphore_runner_installed_version.stdout is match('^v?' ~ (semaphore_runner_version | regex_escape) ~ '(-|$)')
     fail_msg: The installed runner does not report the pinned version.
   when: not ansible_check_mode
 
