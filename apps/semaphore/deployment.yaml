@@ -24,6 +24,9 @@ spec:
     spec:
       serviceAccountName: semaphore
       automountServiceAccountToken: false
+      # The `semaphore` Service would inject SEMAPHORE_PORT=tcp://..., which
+      # Semaphore reads as its listen port and rejects.
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001

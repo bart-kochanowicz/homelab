@@ -27,6 +27,8 @@ class SemaphoreTests(GatewayTestCase):
         self.assertEqual(deployment["spec"]["replicas"], 1)
         self.assertEqual(deployment["spec"]["strategy"], {"type": "Recreate"})
         self.assertFalse(pod["automountServiceAccountToken"])
+        # Service links would set SEMAPHORE_PORT, which Semaphore parses as config.
+        self.assertIs(pod["enableServiceLinks"], False)
         self.assertEqual(
             pod["securityContext"],
             {
