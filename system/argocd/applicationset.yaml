@@ -43,6 +43,14 @@ spec:
             - >-
               .spec.template.spec.containers[] | select(.name == "n8n") |
               .env[]? | select(.name == "STAKATER_N8N_BACKEND_TLS_SECRET")
+        - group: apps
+          kind: Deployment
+          name: semaphore
+          namespace: semaphore
+          jqPathExpressions:
+            - >-
+              .spec.template.spec.containers[] | select(.name == "semaphore") |
+              .env[]? | select(.name == "STAKATER_SEMAPHORE_BACKEND_TLS_SECRET")
       syncPolicy:
         automated:
           prune: true

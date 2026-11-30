@@ -12,6 +12,7 @@ KUSTOMIZE_DIRS := \
 	apps/home-assistant \
 	apps/mosquitto \
 	apps/n8n \
+	apps/semaphore \
 	apps/webos-dev-mode \
 	system/app-namespaces \
 	system/argocd \
@@ -181,6 +182,7 @@ validate-helm: validate-kustomize
 		system/metallb:metallb-system \
 		system/home-assistant-reloader:home-assistant \
 		system/n8n-reloader:n8n \
+		system/semaphore-reloader:semaphore \
 		system/sealed-secrets:sealed-secrets \
 		system/vault:vault; do \
 		dir="$${spec%%:*}"; namespace="$${spec##*:}"; \

@@ -538,3 +538,23 @@ vulnerabilities:
       - "pkg:apk/alpine/openssh-keygen@10.3_p1-r1"
     expired_at: 2026-12-31
     statement: "k8up v2.16.1 is the newest release. K8up does not use SSH; restic reaches Houston over HTTPS. OpenSSH client tools only; the image runs no SSH server."
+  # semaphoreui/semaphore-community:v2.20.23 (bundled terraform, tofu and terragrunt)
+  - id: CVE-2025-68121
+    purls:
+      - "pkg:golang/stdlib@v1.23.3"
+      - "pkg:golang/stdlib@v1.23.5"
+      - "pkg:golang/stdlib@v1.25.5"
+    expired_at: 2026-12-31
+    statement: "Semaphore 2.20.23 is the newest release and bundles these terraform, tofu and terragrunt binaries. The server sends every task to the Houston runner and never runs them; the UI is private to Admin and WireGuard."
+  - id: CVE-2026-118264
+    purls:
+      - "pkg:golang/github.com/labstack/echo/v4@v4.13.3"
+    expired_at: 2026-12-31
+    statement: "Semaphore 2.20.23 is the newest release and bundles these terraform, tofu and terragrunt binaries. The server sends every task to the Houston runner and never runs them; the UI is private to Admin and WireGuard."
+  - id: CVE-2026-33186
+    purls:
+      - "pkg:golang/google.golang.org/grpc@v1.59.0"
+      - "pkg:golang/google.golang.org/grpc@v1.71.1"
+      - "pkg:golang/google.golang.org/grpc@v1.76.0"
+    expired_at: 2026-12-31
+    statement: "Semaphore 2.20.23 is the newest release and bundles these terraform, tofu and terragrunt binaries. The server sends every task to the Houston runner and never runs them; the UI is private to Admin and WireGuard."

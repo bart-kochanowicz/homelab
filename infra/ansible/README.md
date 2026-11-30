@@ -14,6 +14,7 @@ labelled `houston-data`, mounted at `/srv/terraform`.
 | `restic_server` | Private TLS endpoint for encrypted application backup repositories |
 | `talos_backup` | Opt-in weekly Talos/etcd capture, encrypted read-back checks and systemd timer |
 | `github_runner` | Private runner 2.337.0 and its systemd service |
+| `semaphore_runner` | Opt-in Semaphore 2.20.23 runner for read-only Terraform plans |
 
 ## Configure the host
 
@@ -44,12 +45,16 @@ Credentials are generated once in `s3-bootstrap.env`, mode `600`, owned by root.
 `playbooks/local-plan.yml` creates the read-only `cavespace-local-plan` S3 key.
 Its profile is stored in `/srv/terraform/workspaces/garage-readonly.credentials`,
 mode `600`, owned by `capcom`. See [local plans](../../terraform/LOCAL_PLAN.md).
+The `semaphore_runner` role creates the `semaphore-plan` key the same way, with
+the shared `garage` role task file `tasks/reader.yml`. It fails before saving
+a profile whose key can write, own or create buckets.
 
 | Path under `/srv/terraform` | Purpose / permissions |
 | --- | --- |
 | `garage` | Garage objects, metadata and service credentials |
 | `workspaces` | Operator checkouts, `700 capcom:capcom` |
 | `runner/{home,work,tmp,app-<version>}` | Private runner files |
+| `semaphore-runner/{home,work,tmp,inputs}` | Semaphore runner token, Garage reader profile, clones and plan inputs, `700 semaphore-runner-svc` |
 | `backups/talos` | Encrypted Talos recovery repository over SFTP, `700 capcom:capcom` |
 | `backups/restic` | Encrypted application repositories, `700 restic-svc:restic-svc` |
 | `talos-backup` | Private capture staging, cache and last verified snapshot ID, `700 capcom:capcom` |
@@ -69,8 +74,8 @@ sudo -u garage-svc garage bucket info terraform-state
 ## Terraform and locking
 
 `/usr/local/bin/terraform` requires the SSD and holds `flock` on
-`/run/houston-terraform/operation.lock` for each command. `capcom` and
-`runner-svc` share access through `terraform-ops`. Ansible preserves the lock
+`/run/houston-terraform/operation.lock` for each command. `capcom`,
+`runner-svc` and `semaphore-runner-svc` share access through `terraform-ops`. Ansible preserves the lock
 inode; systemd-tmpfiles creates it at boot.
 
 Garage does not support native S3 locking, so backend `use_lockfile` is false.
@@ -108,12 +113,66 @@ runner's online status in GitHub if registration is incomplete. For a version
 change, stop and unregister the idle runner, then apply the new pin with a fresh
 token. Follow [GitHub's runner update requirements](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners).
 
+## Semaphore plan runner
+
+The opt-in `semaphore_runner` role runs a [Semaphore](../../terraform/SEMAPHORE.md)
+community runner as `semaphore-runner-svc`, without sudo, in `terraform-ops`
+only. It polls `https://semaphore.thecavespace.net/api/internal/runners`, runs
+one task at a time through `/usr/local/bin/terraform` and holds only read-only
+credentials. Its configuration is `/etc/semaphore-runner/config.json`; the
+token from registration is `/srv/terraform/semaphore-runner/home/runner-token`,
+mode `600`. The unit requires the SSD, starts only after registration and
+cannot read Garage data, the Actions runner, operator workspaces or backups.
+
+Supply absolute paths in an ignored mode-600 `.secrets/semaphore-runner.yml`.
+Each input file is a mode-600 `.tfvars` for that root, holding only read-only
+credentials (see [SEMAPHORE.md](../../terraform/SEMAPHORE.md#read-only-credentials)):
+
+```yaml
+semaphore_runner_enabled: true
+semaphore_runner_tfvars_sources:
+  cloudflare: /absolute/private/path/semaphore-cloudflare.tfvars
+  unifi: /absolute/private/path/semaphore-unifi.tfvars
+```
+
+Install the role first without a registration token; the service stays
+stopped. From the repository root:
+
+```bash
+ANSIBLE_CONFIG=infra/ansible/ansible.cfg ansible-playbook \
+  infra/ansible/playbooks/houston.yml --tags semaphore_runner --ask-become-pass \
+  -e @.secrets/semaphore-runner.yml
+```
+
+Once the server is reachable, register with the server's registration token,
+then mark the runner **Default** in Semaphore under Admin → Runners. Tasks
+without a runner tag go only to default runners.
+
+```bash
+set +x
+printf 'Semaphore runner registration token: '
+read -r -s SEMAPHORE_RUNNER_REGISTRATION_TOKEN
+printf '\n'
+export SEMAPHORE_RUNNER_REGISTRATION_TOKEN
+ANSIBLE_CONFIG=infra/ansible/ansible.cfg ansible-playbook \
+  infra/ansible/playbooks/houston.yml --tags semaphore_runner --ask-become-pass \
+  -e @.secrets/semaphore-runner.yml
+unset SEMAPHORE_RUNNER_REGISTRATION_TOKEN
+ssh houston-01 'systemctl status semaphore-runner.service'
+```
+
+Apply the role while no Semaphore task runs, and never from Semaphore itself:
+the runner would restart mid-task. To re-register, delete the runner in
+Semaphore, stop the service, remove the token file and register again. For a
+version change, update the pins here and the image in `apps/semaphore`
+together.
+
 ## Application backup storage
 
 The opt-in `restic_server` role installs checksum-pinned REST-server 0.14.0.
 It listens on `10.0.70.10:8444` with TLS 1.3 and bcrypt authentication; systemd
 allows connections only from the two cluster nodes and Houston itself. Private
-repositories isolate the `home-assistant`, `n8n`, `monitoring` and `crafty-controller` users. A native
+repositories isolate the `home-assistant`, `n8n`, `semaphore`, `monitoring` and `crafty-controller` users. A native
 90 GiB limit covers **all repositories combined**, leaving SSD space for Garage.
 K8up manages backup scheduling, retention and checks in Kubernetes; Houston needs
 no Kubernetes credentials. Retention requires deletion, so append-only is disabled.
@@ -151,6 +210,7 @@ from R2. Update private Actions secrets if Garage keys change. Failed downloads
 can be retried by applying the affected role.
 
 Before decommissioning Houston, preserve Garage data and backups, stop jobs and
-unregister the runner with its removal token. Removing identity files does not
+unregister the runner with its removal token. Delete the Semaphore runner in
+its Admin page and revoke the `semaphore-plan` Garage key. Removing identity files does not
 unregister it. Removing `/srv/terraform/garage` deletes local objects, metadata
 and the RPC secret.

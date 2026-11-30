@@ -1,0 +1,206 @@
+---
+- name: Require Debian 13 x86_64, the verified SSD and explicit input paths
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == 'Debian'
+      - ansible_distribution_major_version == '13'
+      - ansible_architecture == 'x86_64'
+      - houston_ssd_uuid.stdout | default('') | length > 0
+      - houston_ssd_uuid.stdout == houston_mounted_uuid.stdout
+      - semaphore_runner_server_url is match('^https://')
+      - semaphore_runner_tfvars_sources.keys() | sort == ['cloudflare', 'unifi']
+      - semaphore_runner_tfvars_sources.values() | select('match', '^/') | list | length == 2
+    fail_msg: >-
+      Use the Houston SSD preflight, an HTTPS server URL and absolute paths to
+      the private cloudflare and unifi input files.
+
+- name: Validate plan inputs on the controller
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  block:
+    - name: Check plan input files on the controller
+      ansible.builtin.stat:
+        path: "{{ item.value }}"
+        follow: false
+      loop: "{{ semaphore_runner_tfvars_sources | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: semaphore_runner_source_files
+
+    - name: Require regular nonempty mode-0600 input files
+      ansible.builtin.assert:
+        that:
+          - item.stat.isreg | default(false)
+          - not item.stat.islnk | default(false)
+          - item.stat.size | default(0) > 0
+          - item.stat.mode | default('') == '0600'
+        fail_msg: "{{ item.item.key }} inputs must be a nonempty mode-0600 regular file without symlinks."
+      loop: "{{ semaphore_runner_source_files.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+- name: Install the runner's Git client
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - git
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the dedicated runner group
+  ansible.builtin.group:
+    name: semaphore-runner-svc
+    system: true
+
+- name: Create the dedicated runner account
+  ansible.builtin.user:
+    name: semaphore-runner-svc
+    group: semaphore-runner-svc
+    groups:
+      - terraform-ops
+    append: false
+    system: true
+    home: /srv/terraform/semaphore-runner/home
+    create_home: false
+    shell: /usr/sbin/nologin
+    password_lock: true
+
+- name: Create root-owned runner and tool parents
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /srv/terraform/semaphore-runner
+    - /srv/terraform/tools
+    - /srv/terraform/tools/archives
+    - "/srv/terraform/tools/semaphore-{{ semaphore_runner_version }}"
+
+- name: Create private runner directories on the SSD
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: semaphore-runner-svc
+    group: semaphore-runner-svc
+    mode: '0700'
+  loop:
+    - /srv/terraform/semaphore-runner/home
+    - /srv/terraform/semaphore-runner/work
+    - /srv/terraform/semaphore-runner/tmp
+    - /srv/terraform/semaphore-runner/inputs
+
+- name: Configure the read-only Garage key for Semaphore plans
+  ansible.builtin.include_role:
+    name: garage
+    tasks_from: reader
+  vars:
+    garage_reader_name: semaphore-plan
+    garage_reader_profile: semaphore-plan
+    garage_reader_owner: semaphore-runner-svc
+    garage_reader_group: semaphore-runner-svc
+    garage_reader_credentials_path: /srv/terraform/semaphore-runner/home/garage-readonly.credentials
+
+- name: Install the private plan inputs
+  ansible.builtin.copy:
+    src: "{{ item.value }}"
+    dest: "/srv/terraform/semaphore-runner/inputs/{{ item.key }}.tfvars"
+    owner: semaphore-runner-svc
+    group: semaphore-runner-svc
+    mode: '0600'
+  loop: "{{ semaphore_runner_tfvars_sources | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  no_log: true
+
+- name: Check the installed Semaphore executable checksum
+  ansible.builtin.stat:
+    path: "/srv/terraform/tools/semaphore-{{ semaphore_runner_version }}/semaphore"
+    checksum_algorithm: sha256
+  register: semaphore_runner_binary
+
+- name: Download the checksum-verified community release archive
+  ansible.builtin.get_url:
+    url: >-
+      https://github.com/semaphoreui/semaphore/releases/download/v{{ semaphore_runner_version }}/semaphore_community_{{ semaphore_runner_version }}_linux_amd64.tar.gz
+    dest: "/srv/terraform/tools/archives/semaphore_community_{{ semaphore_runner_version }}_linux_amd64.tar.gz"
+    checksum: "sha256:{{ semaphore_runner_archive_sha256 }}"
+    owner: root
+    group: root
+    mode: '0644'
+  when: semaphore_runner_binary.stat.checksum | default('') != semaphore_runner_binary_sha256
+
+- name: Remove an executable whose checksum differs from the pinned release
+  ansible.builtin.file:
+    path: "/srv/terraform/tools/semaphore-{{ semaphore_runner_version }}/semaphore"
+    state: absent
+  when:
+    - semaphore_runner_binary.stat.exists
+    - semaphore_runner_binary.stat.checksum | default('') != semaphore_runner_binary_sha256
+    - not ansible_check_mode
+
+- name: Extract the Semaphore executable from the verified archive
+  ansible.builtin.unarchive:
+    src: "/srv/terraform/tools/archives/semaphore_community_{{ semaphore_runner_version }}_linux_amd64.tar.gz"
+    dest: "/srv/terraform/tools/semaphore-{{ semaphore_runner_version }}"
+    remote_src: true
+    include:
+      - semaphore
+    owner: root
+    group: root
+    mode: '0755'
+  when:
+    - semaphore_runner_binary.stat.checksum | default('') != semaphore_runner_binary_sha256
+    - not ansible_check_mode
+  notify: Restart Semaphore runner
+
+- name: Verify the extracted executable checksum
+  ansible.builtin.stat:
+    path: "/srv/terraform/tools/semaphore-{{ semaphore_runner_version }}/semaphore"
+    checksum_algorithm: sha256
+  register: semaphore_runner_extracted
+  when: not ansible_check_mode
+
+- name: Require the pinned executable
+  ansible.builtin.assert:
+    that:
+      - semaphore_runner_extracted.stat.checksum == semaphore_runner_binary_sha256
+    fail_msg: The extracted Semaphore executable does not match the pinned checksum.
+  when: not ansible_check_mode
+
+- name: Read the installed Semaphore version
+  ansible.builtin.command:
+    argv: ["/srv/terraform/tools/semaphore-{{ semaphore_runner_version }}/semaphore", version]
+  register: semaphore_runner_installed_version
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Require the pinned Semaphore version
+  ansible.builtin.assert:
+    that:
+      - semaphore_runner_installed_version.stdout is match('^v?' ~ (semaphore_runner_version | regex_escape) ~ '(-|$)')
+    fail_msg: The installed runner does not report the pinned version.
+  when: not ansible_check_mode
+
+- name: Create the runner configuration directory
+  ansible.builtin.file:
+    path: /etc/semaphore-runner
+    state: directory
+    owner: root
+    group: semaphore-runner-svc
+    mode: '0750'
+
+- name: Install the runner configuration
+  ansible.builtin.template:
+    src: config.json.j2
+    dest: /etc/semaphore-runner/config.json
+    owner: root
+    group: semaphore-runner-svc
+    mode: '0640'
+  notify: Restart Semaphore runner
+
+- name: Configure registration and the runner service
+  ansible.builtin.import_tasks: registration.yml

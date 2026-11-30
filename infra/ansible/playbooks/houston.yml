@@ -54,6 +54,8 @@
       tags: terraform_cli
     - role: github_runner
       tags: github_runner
+    - role: semaphore_runner
+      tags: semaphore_runner
     - role: restic_server
       tags: restic_server
     - role: talos_backup

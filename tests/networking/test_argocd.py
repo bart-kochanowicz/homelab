@@ -14,10 +14,10 @@ class ArgoCDGatewayTests(GatewayTestCase):
         self.assertIn(
             "RespectIgnoreDifferences=true", spec["syncPolicy"]["syncOptions"]
         )
-        self.assertEqual(len(spec["ignoreDifferences"]), 2)
+        self.assertEqual(len(spec["ignoreDifferences"]), 3)
         self.assertEqual(
             {rule["name"] for rule in spec["ignoreDifferences"]},
-            {"home-assistant", "n8n"},
+            {"home-assistant", "n8n", "semaphore"},
         )
         for rule in spec["ignoreDifferences"]:
             name = rule["name"]

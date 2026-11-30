@@ -1,0 +1,47 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: semaphore
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# The server only answers the Admin proxy and resolves names; the Houston runner
+# clones repositories and runs Terraform, so the pod needs no other egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-semaphore
+  namespace: semaphore
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: semaphore
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: private-admin
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/managed-by: envoy-gateway
+              app.kubernetes.io/component: proxy
+              gateway.envoyproxy.io/owning-gateway-name: private-admin
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

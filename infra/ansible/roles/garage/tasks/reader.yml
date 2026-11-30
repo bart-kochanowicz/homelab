@@ -1,0 +1,186 @@
+---
+# Create or verify a Garage key that can only read the state bucket, then save
+# its S3 profile for one local user. Callers set garage_reader_name,
+# garage_reader_profile, garage_reader_owner, garage_reader_group and
+# garage_reader_credentials_path.
+- name: Require reader parameters
+  ansible.builtin.assert:
+    that:
+      - garage_reader_name | length > 0
+      - garage_reader_profile | length > 0
+      - garage_reader_owner | length > 0
+      - garage_reader_group | length > 0
+      - garage_reader_credentials_path is match('^/srv/terraform/')
+    fail_msg: Set the reader key name, profile, owner, group and a credentials path on the SSD.
+
+- name: List Garage keys for {{ garage_reader_name }}
+  ansible.builtin.command:
+    argv: [/usr/local/bin/garage, json-api, ListKeys]
+  become: true
+  become_user: garage-svc
+  register: garage_keys
+  changed_when: false
+  check_mode: false
+
+- name: Count existing keys named {{ garage_reader_name }}
+  ansible.builtin.set_fact:
+    garage_reader_count: >-
+      {{ garage_keys.stdout | from_json
+         | selectattr('name', 'equalto', garage_reader_name) | list | length }}
+
+- name: Require an unambiguous reader identity for {{ garage_reader_name }}
+  ansible.builtin.assert:
+    that:
+      - garage_reader_count | int <= 1
+
+- name: Create the reader key {{ garage_reader_name }}
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/garage
+      - json-api
+      - CreateKey
+      - "{{ {'name': garage_reader_name} | to_json }}"
+  become: true
+  become_user: garage-svc
+  when: garage_reader_count | int == 0
+  changed_when: true
+  no_log: true
+
+- name: Read the reader key {{ garage_reader_name }}
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/garage
+      - json-api
+      - GetKeyInfo
+      - "{{ {'search': garage_reader_name, 'showSecretKey': true} | to_json }}"
+  become: true
+  become_user: garage-svc
+  register: garage_reader
+  changed_when: false
+  check_mode: false
+  when: garage_reader_count | int == 1 or not ansible_check_mode
+  no_log: true
+
+- name: Read the state bucket
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/garage
+      - json-api
+      - GetBucketInfo
+      - "{{ {'globalAlias': garage_default_bucket} | to_json }}"
+  become: true
+  become_user: garage-svc
+  register: garage_state_bucket
+  changed_when: false
+  check_mode: false
+
+- name: Configure the existing or newly created reader {{ garage_reader_name }}
+  when: garage_reader_count | int == 1 or not ansible_check_mode
+  block:
+    - name: Decode the reader configuration
+      ansible.builtin.set_fact:
+        garage_reader_info: "{{ garage_reader.stdout | from_json }}"
+        garage_bucket_info: "{{ garage_state_bucket.stdout | from_json }}"
+      no_log: true
+
+    - name: Require a valid key dedicated to the state bucket
+      ansible.builtin.assert:
+        that:
+          - garage_reader_info.name == garage_reader_name
+          - not garage_reader_info.expired
+          - garage_reader_info.secretAccessKey | length > 0
+          - >-
+            garage_reader_info.buckets
+            | rejectattr('id', 'equalto', garage_bucket_info.id) | list | length == 0
+      no_log: true
+
+    - name: Allow state reads
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/garage
+          - bucket
+          - allow
+          - --read
+          - --key
+          - "{{ garage_reader_info.accessKeyId }}"
+          - "{{ garage_default_bucket }}"
+      become: true
+      become_user: garage-svc
+      when: >-
+        garage_reader_info.buckets
+        | selectattr('permissions.read', 'equalto', true) | list | length == 0
+      changed_when: true
+
+    - name: Deny state writes and bucket ownership
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/garage
+          - bucket
+          - deny
+          - --write
+          - --owner
+          - --key
+          - "{{ garage_reader_info.accessKeyId }}"
+          - "{{ garage_default_bucket }}"
+      become: true
+      become_user: garage-svc
+      when: >-
+        garage_reader_info.buckets | selectattr('permissions.write', 'equalto', true)
+        | list | length > 0 or
+        garage_reader_info.buckets | selectattr('permissions.owner', 'equalto', true)
+        | list | length > 0
+      changed_when: true
+
+    - name: Deny bucket creation
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/garage
+          - key
+          - deny
+          - --create-bucket
+          - "{{ garage_reader_info.accessKeyId }}"
+      become: true
+      become_user: garage-svc
+      when: garage_reader_info.permissions.createBucket
+      changed_when: true
+
+    - name: Re-read the reader key after permission changes
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/garage
+          - json-api
+          - GetKeyInfo
+          - "{{ {'search': garage_reader_name} | to_json }}"
+      become: true
+      become_user: garage-svc
+      register: garage_reader_final
+      changed_when: false
+      check_mode: false
+      when: not ansible_check_mode
+
+    - name: Require read-only access before saving credentials
+      ansible.builtin.assert:
+        that:
+          - not (garage_reader_final.stdout | from_json).permissions.createBucket
+          - >-
+            (garage_reader_final.stdout | from_json).buckets
+            | selectattr('permissions.write', 'equalto', true) | list | length == 0
+          - >-
+            (garage_reader_final.stdout | from_json).buckets
+            | selectattr('permissions.owner', 'equalto', true) | list | length == 0
+        fail_msg: >-
+          Stop: the {{ garage_reader_name }} key can still write, own or create
+          buckets; its credentials are not saved.
+      when: not ansible_check_mode
+
+    - name: Save the private reader profile
+      ansible.builtin.copy:
+        dest: "{{ garage_reader_credentials_path }}"
+        content: |
+          [{{ garage_reader_profile }}]
+          aws_access_key_id = {{ garage_reader_info.accessKeyId }}
+          aws_secret_access_key = {{ garage_reader_info.secretAccessKey }}
+        owner: "{{ garage_reader_owner }}"
+        group: "{{ garage_reader_group }}"
+        mode: '0600'
+      no_log: true

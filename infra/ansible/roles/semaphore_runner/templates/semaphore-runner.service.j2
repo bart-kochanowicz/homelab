@@ -1,0 +1,43 @@
+[Unit]
+Description=Houston Semaphore read-only Terraform plan runner
+Wants=network-online.target
+After=network-online.target garage.service
+RequiresMountsFor=/srv/terraform
+ConditionPathIsMountPoint=/srv/terraform
+ConditionPathExists=/srv/terraform/semaphore-runner/home/runner-token
+
+[Service]
+Type=simple
+User=semaphore-runner-svc
+Group=semaphore-runner-svc
+WorkingDirectory=/srv/terraform/semaphore-runner/work
+ExecStart=/srv/terraform/tools/semaphore-{{ semaphore_runner_version }}/semaphore runner start --config /etc/semaphore-runner/config.json
+Environment=HOME=/srv/terraform/semaphore-runner/home
+Environment=TMPDIR=/srv/terraform/semaphore-runner/tmp
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+UMask=0077
+KillMode=control-group
+KillSignal=SIGTERM
+TimeoutStopSec=5min
+Restart=on-failure
+RestartSec=10
+MemoryMax={{ semaphore_runner_memory_max }}
+CPUQuota=100%
+Nice=10
+TasksMax=256
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/terraform/semaphore-runner /run/houston-terraform
+InaccessiblePaths=-/srv/terraform/garage -/srv/terraform/runner -/srv/terraform/workspaces -/srv/terraform/backups -/srv/terraform/talos-backup -/srv/terraform/backup-staging -/srv/terraform/artifacts -/srv/terraform/alloy
+
+[Install]
+WantedBy=multi-user.target

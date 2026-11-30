@@ -13,5 +13,7 @@ resources:
   - metallb.yaml
   - home-assistant-reloader.yaml
   - n8n-reloader.yaml
+  - semaphore.yaml
+  - semaphore-reloader.yaml
   - sealed-secrets-web.yaml
   - vault.yaml

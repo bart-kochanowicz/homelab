@@ -54,6 +54,11 @@ PRIVATE_PATHS = (
     ),
     (r"(^|/)\.backups(/|$)", "holds local backup material"),
     (r"(^|/)[^/]+\.(restic-password|pem|key)$", "is key material"),
+    (r"(^|/)[^/]+\.credentials$", "is a Garage credentials profile"),
+    (
+        r"(^|/)srv/terraform/semaphore-runner/(home|inputs)(/|$)",
+        "holds the Semaphore runner's token and read-only credentials",
+    ),
 )
 LOCAL_INPUTS = r"(^|/)[^/]+\.tfvars(\.json)?$"
 
@@ -420,6 +425,90 @@ def check_talosctl(args: list[str]) -> Decision | None:
     return None
 
 
+SEMAPHORE_READS = {"version", "help", "completion"}
+SEMAPHORE_USER_READS = {"get", "list"}
+SYSTEMCTL_MUTATING = {
+    "start",
+    "stop",
+    "restart",
+    "reload",
+    "try-restart",
+    "reload-or-restart",
+    "enable",
+    "disable",
+    "mask",
+    "unmask",
+    "kill",
+    "daemon-reload",
+    "edit",
+    "set-property",
+    "reboot",
+    "poweroff",
+}
+SSH_VALUE_FLAGS = {
+    "-B",
+    "-b",
+    "-c",
+    "-D",
+    "-E",
+    "-e",
+    "-F",
+    "-I",
+    "-i",
+    "-J",
+    "-L",
+    "-l",
+    "-m",
+    "-O",
+    "-o",
+    "-P",
+    "-p",
+    "-Q",
+    "-R",
+    "-S",
+    "-W",
+    "-w",
+}
+
+
+def check_semaphore(args: list[str]) -> Decision | None:
+    sub = positional(args, {"--config", "--log-level", "--debug-filter"})
+    if not sub or sub[0] in SEMAPHORE_READS or {"-h", "--help"} & set(args):
+        return None
+    if sub[0] in {"users", "user"} and sub[1:2] and sub[1] in SEMAPHORE_USER_READS:
+        return None
+    return ask(
+        f"`semaphore {' '.join(sub[:2])}` changes the Semaphore server, its database "
+        "or Houston's runner registration."
+    )
+
+
+def ssh_remote_command(args: list[str]) -> str:
+    """Return the command an ssh invocation runs on the remote host.
+
+    OpenSSH accepts options before and after the destination, so options are
+    skipped on both sides of it; `--` ends option parsing.
+    """
+    index, host_seen = 0, False
+    while index < len(args):
+        arg = args[index]
+        if arg == "--":
+            index += 1
+            if not host_seen:
+                index += 1
+            break
+        if arg in SSH_VALUE_FLAGS:
+            index += 2
+        elif arg.startswith("-"):
+            index += 1
+        elif not host_seen:
+            host_seen = True
+            index += 1
+        else:
+            break
+    return " ".join(args[index:])
+
+
 def check_tool(tool: str, args: list[str], cwd: str) -> Decision | None:
     if tool == "terraform":
         return check_terraform(args)
@@ -429,6 +518,16 @@ def check_tool(tool: str, args: list[str], cwd: str) -> Decision | None:
         return check_talosctl(args)
     if tool == "make":
         return check_make(args, cwd)
+    if tool == "semaphore":
+        return check_semaphore(args)
+    if tool == "systemctl":
+        sub = positional(args, {"-H", "--host", "-M", "--machine", "-p", "--property"})
+        if sub[:1] and sub[0] in SYSTEMCTL_MUTATING:
+            return ask(
+                f"`systemctl {sub[0]}` changes a service on Houston or another host."
+            )
+    if tool == "ssh" and (remote := ssh_remote_command(args)):
+        return check_command(remote, cwd)
     if tool == "helm":
         sub = positional(args, HELM_VALUE_FLAGS)
         if sub[:1] and sub[0] in HELM_MUTATING:

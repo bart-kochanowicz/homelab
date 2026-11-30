@@ -46,6 +46,7 @@ instead of replacing the list.
 | n8n editor | `https://n8n.thecavespace.net` |
 | n8n webhooks | `https://n8n-webhook.thecavespace.net/` |
 | Grafana | `https://grafana.thecavespace.net` |
+| Semaphore plans | `https://semaphore.thecavespace.net` |
 | Vault | `https://vault.thecavespace.net` |
 | Minecraft Java | `atm.mc.thecavespace.net` |
 
@@ -61,7 +62,9 @@ restarts the shared container. Minecraft startup remains manual. Deployment chan
 still restart the shared pod; apply them while the game is stopped.
 
 HTTPS listeners live in [system/gateways](../system/gateways/); routes live with
-their applications. Envoy proxy egress and backend ingress must both allow the
+their applications. Houston (`10.0.70.10`) may use the Admin gateway only for the
+Crafty server API and Semaphore's runner path `/api/internal/runners`; the
+`private-admin-access` SecurityPolicy denies it every other path and hostname. Envoy proxy egress and backend ingress must both allow the
 backend port. Prometheus can scrape ArgoCD on `8083` and Grafana on `3000`.
 
 Home Assistant uses host networking. Namespace policies do not isolate it;
@@ -591,6 +594,7 @@ Envoy verifies backend hostnames against system CAs:
 | ArgoCD | `8080` | `argocd-server-tls` | `argocd.thecavespace.net` | Native reload |
 | n8n | `5678` | `n8n-backend-tls` | `n8n.thecavespace.net` | Reloader restarts n8n |
 | Grafana | `3000` | `grafana-backend-tls` | `grafana-backend.thecavespace.net` | Native reload every 30 seconds |
+| Semaphore | `3000` | `semaphore-backend-tls` | `semaphore.thecavespace.net` | Reloader restarts Semaphore |
 | Sealed Secrets Web | `8443` | `sealed-secrets-web-backend-tls` | `sealed-secrets.thecavespace.net` | Envoy watches the Secret volume |
 
 Home Assistant imports `http:` YAML once into `/config/.storage/http`. On a fresh
@@ -602,7 +606,7 @@ after import. Keep port `8123`, the mounted `/etc/home-assistant/tls/` certifica
 and key paths, and the configured trusted proxies. See the
 [upstream HTTP configuration guide](https://www.home-assistant.io/integrations/http/).
 
-HA and n8n renewals briefly interrupt those applications. Their Reloader instances
+HA, n8n and Semaphore renewals briefly interrupt those applications. Their Reloader instances
 are namespace-scoped and require manual Application sync. ArgoCD ignores only
 the reload hash environment variable.
 Crafty shares its pod with the game; changing its mount restarts both. Mount TLS
@@ -653,7 +657,7 @@ server. Disable local admin again after recovery.
 ## Backups and storage
 
 [Application backups](backups.md) use K8up and encrypted restic repositories on
-Houston's SSD. HA, n8n and Grafana are copied daily without stopping applications;
+Houston's SSD. HA, n8n, Semaphore and Grafana are copied daily without stopping applications;
 the Crafty panel is copied weekly. Minecraft ATM10 8.3 has a separate weekly ZIP
 backup on the worker's SATA disk; the game stops during that copy.
 The backup guide lists sources, schedules, retention, credentials and restore
@@ -680,7 +684,8 @@ bind when their first consumer is scheduled. The default class applies only
 to claims without an explicit storage class; existing claims keep their disks.
 
 Home Assistant uses `home-assistant-data-nvme` (32Gi); n8n uses `n8n-data-nvme`
-(20Gi); Grafana uses `grafana-data-nvme` (10Gi). These claims use NVMe, and their
+(20Gi); Semaphore uses `semaphore-data-nvme` (5Gi); Grafana uses
+`grafana-data-nvme` (10Gi). These claims use NVMe, and their
 backups are stored on Houston.
 
 Home Assistant's `configuration.yaml` and its content packages are managed in Git

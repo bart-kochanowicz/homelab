@@ -20,9 +20,11 @@ saved plans. Manual runs select `all`, `cloudflare`, `unifi` or `crafty`. Change
 changed state or an expired plan requires a new plan and approval.
 
 The runner reads [private Actions credentials](https://github.com/bart-kochanowicz/homelab-automation#github-configuration).
-Local plans use read-only Garage access; deployment runs through Actions.
+Local and [Semaphore](SEMAPHORE.md) plans use read-only Garage access;
+deployment runs through Actions.
 
 - [Local plans on macOS](LOCAL_PLAN.md)
+- [Read-only plans in Semaphore](SEMAPHORE.md)
 - [State backups and recovery](R2_BACKUP.md)
 - `make validate` checks configuration without infrastructure access.
 

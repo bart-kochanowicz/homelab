@@ -1,0 +1,18 @@
+{{ {
+  'web_host': semaphore_runner_server_url,
+  'tmp_path': '/srv/terraform/semaphore-runner/work',
+  'runner': {
+    'token_file': '/srv/terraform/semaphore-runner/home/runner-token',
+    'max_parallel_tasks': 1,
+  },
+  'apps': {
+    'terraform': {'path': '/usr/local/bin/terraform'},
+  },
+  'env_vars': {
+    'TF_CLI_ARGS_init': '-backend-config=../garage.s3.tfbackend -lockfile=readonly',
+    'AWS_SHARED_CREDENTIALS_FILE': '/srv/terraform/semaphore-runner/home/garage-readonly.credentials',
+    'AWS_PROFILE': 'semaphore-plan',
+    'TF_IN_AUTOMATION': '1',
+    'TMPDIR': '/srv/terraform/semaphore-runner/tmp',
+  },
+} | to_nice_json(indent=2) }}

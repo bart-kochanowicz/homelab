@@ -72,7 +72,7 @@ your approval, a reviewed Terraform plan or a manual ArgoCD sync.
 
 | Path | Contents |
 | --- | --- |
-| [`apps/`](apps/) | Home Assistant, Crafty Controller, n8n and Mosquitto |
+| [`apps/`](apps/) | Home Assistant, Crafty Controller, n8n, Mosquitto and Semaphore |
 | [`system/`](system/) | Kubernetes platform manifests, Helm charts and bootstrap |
 | [`openspec/`](openspec/) | Specifications of the homelab's guarantees and in-flight changes |
 | [`talos/patches/`](talos/patches/) | Machine configuration patches |

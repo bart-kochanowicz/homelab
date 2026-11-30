@@ -28,6 +28,10 @@ locals {
       name    = "grafana.thecavespace.net"
       address = "10.0.70.201"
     }
+    semaphore = {
+      name    = "semaphore.thecavespace.net"
+      address = "10.0.70.201"
+    }
     sealed-secrets = {
       name    = "sealed-secrets.thecavespace.net"
       address = "10.0.70.201"
