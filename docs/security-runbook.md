@@ -82,6 +82,50 @@ and Cilium verdicts, in that order. Use fresh connections when checking policy
 changes. Host `PolicyAuditMode` logs verdicts without enforcing drops and resets
 when the Cilium agent restarts. Finish the policy review before restarting agents.
 
+Cilium runs with `allow-localhost: policy`, so traffic from a node's own network
+stack reaches a pod only where a policy admits the `host` entity. That covers
+Home Assistant on the worker and the kubelet alike. Each pod with an ingress
+policy admits `host` on its probe ports only, apart from two node-local clients:
+Home Assistant on Mosquitto's MQTT port and the Talos log intake on Alloy's
+`1515` and `1516`. On the plain-HTTP APIs of Alertmanager, Prometheus, Loki,
+kube-state-metrics, Alloy and sealed-secrets-web, it admits only `GET` on the
+probe paths. TLS ports of Semaphore, Grafana, Crafty
+and the ArgoCD server admit `host` at L4 and rely on their login. n8n's port also
+serves its webhooks, which need no login, so Home Assistant can call them. Vault
+uses an exec probe and admits no node-local traffic. A new pod with an ingress
+policy and an HTTP or TCP probe needs an allowance in the same Application as
+that policy: [kubelet-probes.yaml](../system/network-policies/kubelet-probes.yaml),
+or the `logging` or `backups` chart.
+
+The `monitoring` and `argocd` namespaces deny ingress by default, so other
+namespaces cannot reach Alertmanager, Prometheus or the ArgoCD repo-server,
+Redis and Dex. ArgoCD components accept each other; Prometheus scrapes the
+application controller on `8082`. If ArgoCD stops reconciling after a policy
+change, remove the added policies directly:
+
+```bash
+kubectl -n argocd delete networkpolicy default-deny-ingress argocd-components \
+  argocd-application-controller-metrics
+kubectl -n argocd delete ciliumnetworkpolicy kubelet-probes-argocd-repo-server \
+  kubelet-probes-argocd-application-controller
+```
+
+Pods left without an ingress policy are not isolated at all, including from the
+node. Keep `allow-argocd-server` and `kubelet-probes-argocd-server`: the server
+stays isolated and needs its probe allowance.
+
+Roll out a change to probe allowances or to `allow-localhost` in this order:
+let `logging` sync, sync `network-policies` and `backups` and wait for the pods to
+stay ready, then run `make -C system bootstrap-cilium`. A probe without an
+allowance makes its pod unready or restart only after the Cilium change. Check the verdicts on the worker:
+
+```bash
+hubble observe --from-identity reserved:host --verdict DROPPED --last 50
+```
+
+To roll back, remove `allow-localhost` from `system/cilium/values.yaml` and
+rerun `make -C system bootstrap-cilium`.
+
 ### MQTT broker
 
 Mosquitto ([apps/mosquitto](../apps/mosquitto/)) receives battery, power, button,
@@ -543,6 +587,10 @@ Cilium replaces kube-proxy and reaches the API through KubePrism on
 `bpf.hostLegacyRouting: true` while CoreDNS uses Talos host DNS. Returning to
 kube-proxy requires restoring its Talos configuration and Service handling
 before disabling Cilium replacement; a Helm rollback alone is insufficient.
+
+Cilium starts with `allow-localhost: policy`. On a new cluster, a pod isolated by
+a policy fails its probes until its kubelet-probe allowance arrives in the same
+sync, so sync `network-policies` and `backups` right after ArgoCD's bootstrap.
 
 After namespaces and cert-manager are available, sync the gateway components in
 dependency order:

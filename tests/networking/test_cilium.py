@@ -39,6 +39,9 @@ class CiliumTests(GatewayTestCase):
             "bpf-lb-source-range-all-types",
         ):
             self.assertEqual(data[key], "true", key)
+        # The local host, and Home Assistant on its host network, follow pod policy.
+        self.assertEqual(data["allow-localhost"], "policy")
+        self.assertEqual(data["enable-l7-proxy"], "true")
         self.assertEqual(data.get("enable-gateway-api", "false"), "false")
         self.assertEqual(data["routing-mode"], "tunnel")
         self.assertEqual(data.get("enable-l2-announcements", "false"), "false")

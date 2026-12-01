@@ -53,6 +53,11 @@ cilium:
         - SYS_RESOURCE
 
   policyEnforcementMode: default
+  # Without this, the node's own network stack, including host-network pods such
+  # as Home Assistant, reaches every local pod regardless of policy. The kubelet
+  # probe allowances are the kubelet-probes-* CiliumNetworkPolicies.
+  extraConfig:
+    allow-localhost: policy
   hostFirewall:
     enabled: true
 

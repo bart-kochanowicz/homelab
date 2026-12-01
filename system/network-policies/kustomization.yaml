@@ -4,8 +4,11 @@ resources:
   - talos-backup.yaml
   - application-policies.yaml
   - argocd-server.yaml
+  - argocd.yaml
   - grafana.yaml
+  - monitoring.yaml
   - host-firewall.yaml
+  - kubelet-probes.yaml
   - n8n-host-access.yaml
   - mosquitto.yaml
   - talos-worker-bootstrap.yaml
