@@ -73,9 +73,14 @@ jobs:
           : "${GH_TOKEN:?Set AUTOMATION_DISPATCH_TOKEN}"
           if [[ -z "$SOURCE_SHA" ]]; then
             SOURCE_SHA=$(gh api repos/bart-kochanowicz/homelab/git/ref/heads/main --jq .object.sha)
+            # Like the workflow_run trigger, plan only a commit whose latest Validate run passed.
             VALIDATION_RUN_ID=$(gh api \
               "repos/bart-kochanowicz/homelab/actions/workflows/validate.yaml/runs?branch=main&event=push&head_sha=$SOURCE_SHA&per_page=1" \
-              --jq '.workflow_runs[0].id // empty')
+              --jq '.workflow_runs[0] | select(.conclusion == "success") | .id')
+            if [[ -z "$VALIDATION_RUN_ID" ]]; then
+              printf 'Validate has not passed for main at %s. Wait for it or fix it first.\n' "$SOURCE_SHA" >&2
+              exit 1
+            fi
           fi
           [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$VALIDATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]
           [[ "$(gh api repos/bart-kochanowicz/homelab/git/ref/heads/main --jq .object.sha)" == "$SOURCE_SHA" ]]
