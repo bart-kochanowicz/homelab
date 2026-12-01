@@ -558,3 +558,9 @@ vulnerabilities:
       - "pkg:golang/google.golang.org/grpc@v1.76.0"
     expired_at: 2026-12-31
     statement: "Semaphore 2.20.23 is the newest release and bundles these terraform, tofu and terragrunt binaries. The server sends every task to the Houston runner and never runs them; the UI is private to Admin and WireGuard."
+  # docker.n8n.io/n8nio/n8n:2.49.6
+  - id: CVE-2026-137199
+    purls:
+      - "pkg:npm/cross-spawn@7.0.6"
+    expired_at: 2026-12-31
+    statement: "n8n 2.49.9, 2.50.5 and 3.4.1, the newest releases, still bundle cross-spawn 7.0.6. The flaw needs cmd.exe on Windows; the image runs on Linux."
