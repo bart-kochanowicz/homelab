@@ -19,6 +19,14 @@ regenerates them and reads `.openspec-target` to know which agents to write
 for. To update a copied skill, replace its folder with the
 upstream folder at a newer commit, review the diff and update the commit here.
 
+The homelab's static `security-audit` workflow is adapted from
+[Cloudflare's security-audit-skill](https://github.com/cloudflare/security-audit-skill)
+at commit `c1c8a8c1471069fb0e188eeaff69b8e8db6564a8`.
+
+| Skill | Upstream path | License |
+| --- | --- | --- |
+| `security-audit` | `skills/security-audit` | [MIT](security-audit/LICENSE) |
+
 ## License of the copied skills
 
 ```text
