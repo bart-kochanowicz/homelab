@@ -194,6 +194,7 @@ class ArgoCDGatewayTests(GatewayTestCase):
             for item in policies
             if item["kind"] == "NetworkPolicy"
             and item["metadata"]["namespace"] == "argocd"
+            and item["metadata"]["name"] == "allow-argocd-server"
         )
         self.assertEqual(
             server["spec"]["podSelector"],

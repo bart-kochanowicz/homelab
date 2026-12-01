@@ -156,6 +156,20 @@ validate-kustomize:
 	helm dependency build --skip-refresh system/logging
 	helm lint system/logging
 	helm template logging system/logging --namespace monitoring > .cache/rendered/system-logging.yaml
+	@# The bootstrap playbook installs ArgoCD. Its rendering stays outside
+	@# .cache/rendered, which the Kubernetes schema and lint checks read.
+	yq -e '.[0].tasks[] | .["kubernetes.core.helm"] | select(.values != null) | .values' \
+		system/bootstrap.yaml > .cache/argocd-values.yaml
+	@set -e; for attempt in 1 2 3; do \
+		if helm template "$$(yq '.[0].vars.argocd_release' system/bootstrap.yaml)" \
+			"$$(yq '.[0].vars.argocd_chart' system/bootstrap.yaml)" \
+			--repo "$$(yq '.[0].vars.argocd_repo' system/bootstrap.yaml)" \
+			--version "$$(yq '.[0].vars.argocd_version' system/bootstrap.yaml)" \
+			--namespace "$$(yq '.[0].vars.argocd_namespace' system/bootstrap.yaml)" \
+			--values .cache/argocd-values.yaml > .cache/argocd.yaml; then break; fi; \
+		if [ "$$attempt" -eq 3 ]; then exit 1; fi; \
+		echo "retrying: helm template argocd" >&2; sleep "$$((attempt * 2))"; \
+	done
 
 validate-helm: validate-kustomize
 	@set -e; retry() { \
@@ -263,17 +277,9 @@ validate-kubernetes: validate-kustomize validate-gateway-api validate-cert-manag
 
 image-inventory: validate-kustomize validate-helm
 	@rm -rf .cache/image-scan && mkdir -p .cache/image-scan
-	yq -e '.[0].tasks[] | .["kubernetes.core.helm"] | select(.values != null) | .values' \
-		system/bootstrap.yaml > .cache/image-scan/argocd-values.yaml
-	helm template "$$(yq '.[0].vars.argocd_release' system/bootstrap.yaml)" \
-		"$$(yq '.[0].vars.argocd_chart' system/bootstrap.yaml)" \
-		--repo "$$(yq '.[0].vars.argocd_repo' system/bootstrap.yaml)" \
-		--version "$$(yq '.[0].vars.argocd_version' system/bootstrap.yaml)" \
-		--namespace "$$(yq '.[0].vars.argocd_namespace' system/bootstrap.yaml)" \
-		--values .cache/image-scan/argocd-values.yaml > .cache/image-scan/argocd.yaml
 	@set -euo pipefail; { \
 		yq -N -r '.. | select(tag == "!!map") | select(has("image")) | .image | select(tag == "!!str" and . != "")' \
-			.cache/rendered/*.yaml .cache/image-scan/argocd.yaml; \
+			.cache/rendered/*.yaml .cache/argocd.yaml; \
 		yq -N -r '.. | select(tag == "!!map") | select(has("args")) | .args[] | select(test("^--prometheus-config-reloader=")) | split("=")[1]' \
 			.cache/rendered/system-monitoring.yaml; \
 		yq -N -r 'select(.kind == "ConfigMap") | .data."helperPod.yaml" | select(. != null) | from_yaml | .. | select(tag == "!!map") | select(has("image")) | .image | select(tag == "!!str" and . != "")' \

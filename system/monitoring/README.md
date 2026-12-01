@@ -40,6 +40,16 @@ request as headroom for the WAL, head chunks and compaction. Size retention is a
 cleanup target, not a hard disk quota; `local-path-nvme` shares the node's filesystem
 and does not enforce PVC capacity. See [Prometheus storage](https://prometheus.io/docs/prometheus/latest/storage/).
 
+## Network access
+
+The namespace denies ingress by default
+([monitoring.yaml](../network-policies/monitoring.yaml)). Alertmanager accepts
+Prometheus, Loki and Grafana on `9093`; Prometheus accepts Grafana and itself on
+`9090`. Only Prometheus reaches the config-reloader, kube-state-metrics and
+operator metrics. Grafana and Loki keep their own policies. A new datasource,
+exporter or alert sender needs an allowance there, followed by a manual sync of
+the `network-policies` Application.
+
 ## Alerts
 
 Talos scheduler/controller-manager metrics listen on loopback. Their custom alerts

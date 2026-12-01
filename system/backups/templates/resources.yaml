@@ -333,6 +333,25 @@ spec:
     - ports:
       - port: '6443'
         protocol: TCP
+---
+# Kubelet probes come from the node, which Cilium admits only by policy; see
+# system/network-policies/kubelet-probes.yaml.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kubelet-probes-k8up
+  namespace: backup-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: k8up
+  ingress:
+  - fromEntities:
+    - host
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
 {{- range $path, $_ := .Files.Glob "*-sealed-secret.yaml" }}
 ---
 {{ $.Files.Get $path }}

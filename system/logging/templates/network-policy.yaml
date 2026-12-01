@@ -120,3 +120,49 @@ spec:
               protocol: UDP
             - port: '9095'
               protocol: TCP
+---
+# Kubelet probes come from the node, which Cilium admits only by policy; see
+# system/network-policies/kubelet-probes.yaml.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kubelet-probes-alloy
+  namespace: crafty-controller
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: alloy
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "12345"
+              protocol: TCP
+          rules:
+            http:
+              - method: GET
+                path: "/-/ready"
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kubelet-probes-loki
+  namespace: monitoring
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: loki
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3100"
+              protocol: TCP
+          rules:
+            http:
+              - method: GET
+                path: "/loki/api/v1/status/buildinfo"
+              - method: GET
+                path: "/ready"

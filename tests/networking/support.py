@@ -10,6 +10,31 @@ SCHEMAS = ROOT / ".cache/metallb-schemas"
 ENVOY_SCHEMAS = ROOT / ".cache/envoy-gateway-schemas"
 
 
+def load(path: Path) -> list[dict[str, Any]]:
+    """Load a rendered multi-document YAML file without schema checks."""
+    if not path.is_file():
+        raise RuntimeError("Run make validate-kustomize before these tests")
+    result = subprocess.run(
+        ["yq", "-o=json", "-I=0", "select(. != null)", str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+
+
+def selects(selector: dict[str, Any], labels: dict[str, str]) -> bool:
+    """Match a label selector, accepting Cilium's k8s: label prefix."""
+    if set(selector) - {"matchLabels"}:
+        raise AssertionError(f"unsupported selector {selector}")
+    wanted = {
+        key.removeprefix("k8s:"): value
+        for key, value in selector.get("matchLabels", {}).items()
+    }
+    return wanted.items() <= labels.items()
+
+
 class GatewayTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -69,20 +94,7 @@ class GatewayTestCase(unittest.TestCase):
 
     @staticmethod
     def rendered(name: str) -> list[dict[str, Any]]:
-        result = subprocess.run(
-            [
-                "yq",
-                "-o=json",
-                "-I=0",
-                "select(. != null)",
-                str(ROOT / ".cache/rendered" / name),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-        return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+        return load(ROOT / ".cache/rendered" / name)
 
 
 def acl_rules(acl: str) -> dict[str, list[tuple[str, str]]]:
