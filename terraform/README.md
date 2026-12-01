@@ -16,7 +16,8 @@ Successful `main` validation starts the
 [Terraform workflow](https://github.com/bart-kochanowicz/homelab/actions/workflows/terraform-dispatch.yaml).
 Houston creates plans in the private automation repository. Review the linked
 plan logs, then use **Review deployments → Approve and deploy** to apply those
-saved plans. Manual runs select `all`, `cloudflare`, `unifi` or `crafty`. Changed source,
+saved plans. Manual runs select `all`, `cloudflare`, `unifi` or `crafty` and plan
+the current `main` only after its latest Validate run passed. Changed source,
 changed state or an expired plan requires a new plan and approval.
 
 The runner reads [private Actions credentials](https://github.com/bart-kochanowicz/homelab-automation#github-configuration).
