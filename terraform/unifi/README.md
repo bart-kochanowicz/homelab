@@ -123,7 +123,7 @@ in Sunshine on the PC. The PC firewall must allow these ports from
 and cross-VLAN discovery remain unavailable from Home.
 
 The MoonlightOS kiosk (Lenovo M720q) uses its wired port, DHCP reservation
-`10.0.40.119` and private DNS name `moonlight-01.thecavespace.net` in Home. The
+`10.0.40.119` and private DNS name `moonlightos.thecavespace.net` in Home. The
 reservation preserves its dynamic-pool address. It streams through the Sunshine
 rules above. Admin may reach it only on TCP `22` for SSH and Ansible, with
 stateful replies; ping is not forwarded and WireGuard clients cannot reach it.
@@ -163,7 +163,7 @@ Local inputs live in ignored `terraform.tfvars`; Actions reads private secrets:
 | `vpn_peer_public_keys` | `UNIFI_VPN_PEER_PUBLIC_KEYS` |
 
 `infrastructure_macs` includes `windowspc-01`, the LG TV's built-in Ethernet MAC
-(`lg-tv`), the Moonlight client's wired MAC (`moonlight-01`), and the Wi-Fi MACs for
+(`lg-tv`), the Moonlight client's wired MAC (`moonlightos`), and the Wi-Fi MACs for
 `tv-ambient`, `front-door-camera`, `office-light` and the wired MAC for `sonoff-zigbee`. Keep
 local inputs and the private automation repository's `UNIFI_INFRASTRUCTURE_MACS`
 secret consistent before planning.

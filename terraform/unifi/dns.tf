@@ -60,9 +60,9 @@ locals {
       name    = "lg-tv.thecavespace.net"
       address = local.dhcp_reservations["lg-tv"].ip
     }
-    moonlight-01 = {
-      name    = "moonlight-01.thecavespace.net"
-      address = local.dhcp_reservations["moonlight-01"].ip
+    moonlightos = {
+      name    = "moonlightos.thecavespace.net"
+      address = local.dhcp_reservations["moonlightos"].ip
     }
     sonoff-zigbee = {
       name    = "zigbee.thecavespace.net"
