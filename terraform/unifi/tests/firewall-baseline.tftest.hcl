@@ -329,10 +329,11 @@ run "ha_reaches_the_sunshine_pc_only_with_wake_on_lan" {
       ]) == toset(["home-sunshine-tcp", "home-sunshine-udp", "ha-windowspc-wol"]) &&
       local.firewall_rules.ha-windowspc-wol.protocol == "udp" &&
       local.firewall_rules.ha-windowspc-wol.ip_version == "IPV4" &&
+      local.firewall_rules.ha-windowspc-wol.reply == false &&
       local.firewall_rules.ha-windowspc-wol.source == { zone = "launchpad", ips = ["10.0.70.12"] } &&
       local.firewall_rules.ha-windowspc-wol.destination == { zone = "apollo", ips = [local.sunshine_ipv4_address], ports = "9" }
     )
-    error_message = "Servers may reach Admin only for HA's worker to send Wake-on-LAN (UDP 9) to the reserved Sunshine PC."
+    error_message = "Servers may reach Admin only for HA's worker to send Wake-on-LAN (UDP 9) to the reserved Sunshine PC, without a reply rule."
   }
 }
 

@@ -130,7 +130,8 @@ rules above. Admin may reach it only on TCP `22` for SSH and Ansible, with
 stateful replies; ping is not forwarded and WireGuard clients cannot reach it.
 
 `ha-windowspc-wol` lets HA's worker send Wake-on-LAN magic packets (UDP `9`) to the
-Sunshine PC's reserved address, the only Servers-to-Admin allowance. Broadcasts do not
+Sunshine PC's reserved address, the only Servers-to-Admin allow rule; it has no
+reply rule. Broadcasts do not
 cross VLANs, so the packet is routed unicast and reaches a sleeping PC only while the
 gateway can resolve its address; see the
 [Moonlight console](../../docs/security-runbook.md#moonlight-console) runbook.

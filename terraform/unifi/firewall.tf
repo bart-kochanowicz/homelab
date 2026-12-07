@@ -106,6 +106,7 @@ locals {
         description = "Home Assistant Wake-on-LAN magic packets to the Sunshine PC."
         protocol    = "udp"
         ip_version  = "IPV4"
+        reply       = false
         source      = { zone = local.server_reservations["worker-01"].network, ips = [local.server_reservations["worker-01"].ip] }
         destination = { zone = "apollo", ips = [local.sunshine_ipv4_address], ports = "9" }
       }

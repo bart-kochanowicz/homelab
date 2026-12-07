@@ -563,14 +563,18 @@ this contract:
   is on and the TV still shows the client's input. The option starts off; it is
   switched in the UI and survives restarts.
 
-**The webhook ID** is the only credential: anyone who can reach the Home gateway (Home,
-Admin, WireGuard) and knows it can run the automation. It is the key
+**The webhook ID** is the only credential: anyone who can reach Home Assistant and knows
+it can run the automation, through the Home gateway (Home, Admin, WireGuard) or directly
+on the worker's port `8123` (Home, Admin, WireGuard and n8n). It is also in the request
+path, so the Home proxy's access log, and with it Loki and anyone who can query Loki in
+Grafana, holds it; rotate it if it leaks. It is the key
 `moonlight-console` of the SealedSecret `home-assistant-webhooks` in the
 `home-assistant` namespace, read into `MOONLIGHT_CONSOLE_WEBHOOK_ID` and by
 `!env_var` in the package. Generate it with `openssl rand -hex 32`, seal it with the
-`seal-secret` skill as `apps/home-assistant/sealed-secret.yaml` (listed in
-`kustomization.yaml` and the `.gitleaks.toml` allowlist), and give the same value to
-the client's private Ansible inputs. The variable is optional, so Home Assistant starts
+`seal-secret` skill as `apps/home-assistant/sealed-secret.yaml`, add that file to
+`resources` in `kustomization.yaml` and to the `.gitleaks.toml` allowlist (until then
+ArgoCD never applies it), and give the same value to the client's private Ansible
+inputs. The variable is optional, so Home Assistant starts
 without the Secret; the package then falls back to a public placeholder that its
 condition rejects (a real ID has at least 32 characters). Home Assistant reads the
 variable at start only: after sealing or rotating, sync and run
@@ -579,7 +583,9 @@ variable at start only: after sealing or rotating, sync and run
 **`local_only`** holds through the gateway: the Home proxy uses the TCP peer as the
 client address and appends it to `X-Forwarded-For`; Home Assistant trusts only the pod
 network and loopback as proxies and takes the rightmost untrusted entry, so it sees the client's own
-address and a forged header cannot change it. It admits any private address, so it
+address and a header forged by the client cannot change it. A direct connection to
+`8123` is judged by its own peer address, except from pods (n8n), which are inside
+`trusted_proxies` and could set any header. It admits any private address, so it
 blocks nothing that the gateway's source ranges do not already block; it is a second
 check, not a restriction to the client. The router rule `home-ha-https` lets Home reach
 the gateway VIP on TCP `443`, and the certificate is publicly trusted.

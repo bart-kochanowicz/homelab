@@ -22,8 +22,8 @@ automation moonlight_console:
     # waiting for the TV.
     mode: restart
     triggers:
-      # The ID is the only credential: anyone who can reach the Home gateway and knows
-      # it can run this. It comes from the SealedSecret home-assistant-webhooks (key
+      # The ID is the only credential: anyone who can reach Home Assistant (through the
+      # Home gateway or directly on the worker) and knows it can run this. It comes from the SealedSecret home-assistant-webhooks (key
       # moonlight-console) as an environment variable; until that exists the default
       # below, which is public, is used and the condition rejects every call.
       # local_only accepts private source addresses only; through the gateway Home
@@ -51,7 +51,8 @@ automation moonlight_console:
           - conditions: "{{ event == 'wake' }}"
             sequence:
               # First, since the PC takes longest. A packet to a PC that is already on
-              # does nothing; a missing button must not stop the TV switch.
+              # does nothing. A missing button only logs a warning; continue_on_error
+              # keeps a failed press from stopping the TV switch.
               - action: button.press
                 target:
                   entity_id: "{{ pc_wake_button }}"
@@ -105,4 +106,4 @@ automation moonlight_console:
               logger: homeassistant.components.automation.moonlight_console_power
               message: >-
                 Moonlight console webhook: ignored a call without a known event
-                ({{ event[:40] if event else 'no "event" in a JSON body' }}).
+                ({{ (event | string)[:40] if event else 'no "event" in a JSON body' }}).
