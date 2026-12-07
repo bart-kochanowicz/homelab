@@ -1109,7 +1109,11 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         )
         self.assertEqual(main["homeassistant"]["packages"], "packages")
         packages = self.packages()
-        self.assertEqual(set(packages), {"front_door"})
+        self.assertEqual(set(packages), {"front_door", "moonlight_console"})
+        self.assertEqual(
+            set(packages["moonlight_console"]),
+            {"input_boolean", "automation moonlight_console"},
+        )
         self.assertEqual(
             set(packages["front_door"]),
             {
@@ -1168,3 +1172,109 @@ class HomeAssistantGatewayTests(GatewayTestCase):
             self.assertEqual(
                 mounts[volume], "/config/" + folder.removeprefix("config/")
             )
+
+    def moonlight_console(self) -> dict[str, Any]:
+        (automation,) = self.packages()["moonlight_console"][
+            "automation moonlight_console"
+        ]
+        return automation
+
+    def test_moonlight_console_webhook_id_comes_only_from_the_secret(self):
+        text = self.config_map("home-assistant-packages")["data"][
+            "moonlight_console.yaml"
+        ]
+        # The ID is read from the environment; the default in git is public, so it is
+        # shorter than a real ID and the condition rejects it.
+        (line,) = [item for item in text.splitlines() if "webhook_id:" in item]
+        match = re.fullmatch(
+            r" +webhook_id: !env_var MOONLIGHT_CONSOLE_WEBHOOK_ID (\S+)", line
+        )
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertLess(len(match.group(1)), 32)
+        automation = self.moonlight_console()
+        self.assertEqual(
+            automation["conditions"],
+            [
+                {
+                    "condition": "template",
+                    "value_template": "{{ trigger.webhook_id | length >= 32 }}",
+                }
+            ],
+        )
+        (trigger,) = automation["triggers"]
+        self.assertEqual(
+            {key: value for key, value in trigger.items() if key != "webhook_id"},
+            {"trigger": "webhook", "allowed_methods": ["POST"], "local_only": True},
+        )
+        deployment = next(
+            item
+            for item in self.rendered("apps-home-assistant.yaml")
+            if item["kind"] == "Deployment"
+        )
+        container = deployment["spec"]["template"]["spec"]["containers"][0]
+        (variable,) = [
+            item
+            for item in container["env"]
+            if item["name"] == "MOONLIGHT_CONSOLE_WEBHOOK_ID"
+        ]
+        # Optional, so Home Assistant starts before the SealedSecret exists.
+        self.assertEqual(
+            variable["valueFrom"],
+            {
+                "secretKeyRef": {
+                    "name": "home-assistant-webhooks",
+                    "key": "moonlight-console",
+                    "optional": True,
+                }
+            },
+        )
+
+    def test_moonlight_console_wakes_the_pc_and_switches_the_tv_input(self):
+        automation = self.moonlight_console()
+        # A sleep stops a wake that is still waiting for the TV.
+        self.assertEqual(automation["mode"], "restart")
+        variables = automation["variables"]
+        self.assertEqual(variables["tv"], "media_player.lg_c4")
+        self.assertEqual(variables["pc_wake_button"], "button.windowspc_01_wake_on_lan")
+        (action,) = automation["actions"]
+        wake, _ = action["choose"]
+        self.assertEqual(wake["conditions"], "{{ event == 'wake' }}")
+        press, wait, *rest = wake["sequence"]
+        # The PC first, and a missing button never stops the TV switch.
+        self.assertEqual(press["action"], "button.press")
+        self.assertEqual(press["target"], {"entity_id": "{{ pc_wake_button }}"})
+        self.assertTrue(press["continue_on_error"])
+        self.assertIn("states(tv)", wait["wait_template"])
+        self.assertIn("media_player.select_source", json.dumps(rest))
+        # The button holds the MAC and address, so the package names neither.
+        self.assertNotIn("wake_on_lan.send_magic_packet", json.dumps(automation))
+        # Home Assistant never turns the TV on itself: the client's broadcast does.
+        self.assertNotIn("media_player.turn_on", json.dumps(automation))
+
+    def test_moonlight_console_turns_off_only_the_tv_on_its_input_when_enabled(self):
+        package = self.packages()["moonlight_console"]
+        option = package["input_boolean"]["moonlight_console_tv_off_on_sleep"]
+        # No `initial`: the UI choice survives a restart, and it starts off.
+        self.assertNotIn("initial", option)
+        (action,) = self.moonlight_console()["actions"]
+        _, sleep = action["choose"]
+        self.assertEqual(sleep["conditions"], "{{ event == 'sleep' }}")
+        (step,) = sleep["sequence"]
+        self.assertEqual(
+            step["if"],
+            [
+                {
+                    "condition": "state",
+                    "entity_id": "input_boolean.moonlight_console_tv_off_on_sleep",
+                    "state": "on",
+                },
+                "{{ states(tv) not in ['off', 'unavailable', 'unknown'] }}",
+                "{{ state_attr(tv, 'source') == tv_source }}",
+            ],
+        )
+        self.assertEqual(
+            step["then"],
+            [{"action": "media_player.turn_off", "target": {"entity_id": "{{ tv }}"}}],
+        )
+        self.assertNotIn("button.press", json.dumps(sleep))

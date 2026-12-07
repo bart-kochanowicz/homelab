@@ -316,6 +316,26 @@ run "home_moonlight_is_limited_to_sunshine_on_one_admin_pc" {
   }
 }
 
+run "ha_reaches_the_sunshine_pc_only_with_wake_on_lan" {
+  command = plan
+
+  assert {
+    condition = (
+      toset([for name, rule in local.firewall_rules : name
+        if rule.source.zone == "launchpad" && rule.destination.zone == "apollo"
+      ]) == toset(["ha-windowspc-wol"]) &&
+      toset([for name, rule in local.firewall_rules : name
+        if contains(try(rule.destination.ips, []), "10.0.80.127")
+      ]) == toset(["home-sunshine-tcp", "home-sunshine-udp", "ha-windowspc-wol"]) &&
+      local.firewall_rules.ha-windowspc-wol.protocol == "udp" &&
+      local.firewall_rules.ha-windowspc-wol.ip_version == "IPV4" &&
+      local.firewall_rules.ha-windowspc-wol.source == { zone = "launchpad", ips = ["10.0.70.12"] } &&
+      local.firewall_rules.ha-windowspc-wol.destination == { zone = "apollo", ips = [local.sunshine_ipv4_address], ports = "9" }
+    )
+    error_message = "Servers may reach Admin only for HA's worker to send Wake-on-LAN (UDP 9) to the reserved Sunshine PC."
+  }
+}
+
 run "camera_address_is_stable_with_only_the_mqtt_allowance" {
   command = plan
 

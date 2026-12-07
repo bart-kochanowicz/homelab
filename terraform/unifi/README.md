@@ -108,7 +108,8 @@ Assistant. IoT may initiate no other connection to Servers.
 The LG C4's built-in Ethernet port uses DHCP reservation `10.0.40.107` and private DNS name
 `lg-tv.thecavespace.net` in Home. HA's worker may reach TCP `3000,3001` with
 stateful replies. Add LG webOS TV manually by hostname and approve pairing
-on the powered-on TV. Cross-VLAN discovery and Wake-on-LAN are not forwarded.
+on the powered-on TV. Cross-VLAN discovery and Wake-on-LAN broadcasts are not
+forwarded; the Moonlight client in Home sends the TV's magic packet.
 Admin can reach TCP `9922` for Developer Mode SSH and `9991` for its Key Server;
 enable Key Server on the TV when fetching the SSH key. Key Server serves the key
 over HTTP, so use it only from trusted Admin devices.
@@ -127,6 +128,12 @@ The MoonlightOS kiosk (Lenovo M720q) uses its wired port, DHCP reservation
 reservation preserves its dynamic-pool address. It streams through the Sunshine
 rules above. Admin may reach it only on TCP `22` for SSH and Ansible, with
 stateful replies; ping is not forwarded and WireGuard clients cannot reach it.
+
+`ha-windowspc-wol` lets HA's worker send Wake-on-LAN magic packets (UDP `9`) to the
+Sunshine PC's reserved address, the only Servers-to-Admin allowance. Broadcasts do not
+cross VLANs, so the packet is routed unicast and reaches a sleeping PC only while the
+gateway can resolve its address; see the
+[Moonlight console](../../docs/security-runbook.md#moonlight-console) runbook.
 
 Allow/reply rules must precede denies. `firewall_policy_order` checks indices;
 the provider cannot reorder existing rules. Correct the order in UniFi when

@@ -25,6 +25,7 @@ configMapGenerator:
   - name: home-assistant-packages
     files:
       - config/packages/front_door.yaml
+      - config/packages/moonlight_console.yaml
   - name: home-assistant-bin
     files:
       - config/bin/front-door-no-person.sh

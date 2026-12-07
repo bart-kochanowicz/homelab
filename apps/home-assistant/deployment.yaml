@@ -72,6 +72,15 @@ spec:
         env:
         - name: TZ
           value: "Europe/Warsaw"
+        # The Moonlight console webhook ID, read by !env_var in its package. Optional,
+        # so Home Assistant starts without the Secret; the package then rejects every
+        # call. Read at start only: restart Home Assistant after sealing a new value.
+        - name: MOONLIGHT_CONSOLE_WEBHOOK_ID
+          valueFrom:
+            secretKeyRef:
+              name: home-assistant-webhooks
+              key: moonlight-console
+              optional: true
         volumeMounts:
         - name: config
           mountPath: /config

@@ -418,7 +418,8 @@ repository of its own when it grows.
   container that creates the media folder stays with it.
 - **Content, in `apps/home-assistant/config/`:** the layout of Home Assistant's `/config`.
   `packages/` holds one file per feature (`front_door.yaml`: camera image, automations,
-  retention, the panel registration) and `www/<name>/` the scripts of custom cards. `configuration.yaml` loads the packages with
+  retention, the panel registration; `moonlight_console.yaml`: the
+  [Moonlight console](#moonlight-console) webhook) and `www/<name>/` the scripts of custom cards. `configuration.yaml` loads the packages with
   `homeassistant.packages: !include_dir_named packages`; Home Assistant merges each
   package's keys into the configuration, so a new feature is a new file and no edit to the
   platform. A package cannot hold the `homeassistant` key, which is why `media_dirs`
@@ -538,6 +539,85 @@ event, or sends the `mobile_app_notification_action` event and does not open the
 doing both takes a workaround, and there are reports that `URI` actions open the default
 dashboard instead of the given path on current iOS. The notification opens the panel
 (`/front-door-gallery`); switch to its **Live** tab and tap **Start**.
+
+### Moonlight console
+
+The MoonlightOS client (a TV kiosk in Home, `moonlightos.thecavespace.net`) makes one
+button out of the game pad: when it wakes, the Sunshine PC (`windowspc-01`, Admin) wakes
+and the LG TV comes on showing the client's HDMI input; when it sleeps, the TV may turn
+off. The client and `apps/home-assistant/config/packages/moonlight_console.yaml` share
+this contract:
+
+- The client sends `POST https://ha.thecavespace.net/api/webhook/<id>` with the JSON
+  body `{"event": "wake"}` after every resume and at boot, and `{"event": "sleep"}`
+  before suspend and power-off, with a timeout of about 3 seconds and no retry that
+  delays sleep. Home Assistant answers `200` whether or not it acted.
+- The client sends the TV's Wake-on-LAN magic packet itself, as a broadcast in Home,
+  before the `wake` call. Home Assistant never turns the TV on.
+- On `wake`, Home Assistant presses `button.windowspc_01_wake_on_lan`, waits up to 90
+  seconds for `media_player.lg_c4` to come on, then selects the client's input (and
+  once more after five seconds if the TV ignored it). A TV that does not come on is
+  logged as a warning under **Settings > System > Logs**. A newer call cancels one that
+  is still waiting.
+- On `sleep`, it turns the TV off only when `input_boolean.moonlight_console_tv_off_on_sleep`
+  is on and the TV still shows the client's input. The option starts off; it is
+  switched in the UI and survives restarts.
+
+**The webhook ID** is the only credential: anyone who can reach the Home gateway (Home,
+Admin, WireGuard) and knows it can run the automation. It is the key
+`moonlight-console` of the SealedSecret `home-assistant-webhooks` in the
+`home-assistant` namespace, read into `MOONLIGHT_CONSOLE_WEBHOOK_ID` and by
+`!env_var` in the package. Generate it with `openssl rand -hex 32`, seal it with the
+`seal-secret` skill as `apps/home-assistant/sealed-secret.yaml` (listed in
+`kustomization.yaml` and the `.gitleaks.toml` allowlist), and give the same value to
+the client's private Ansible inputs. The variable is optional, so Home Assistant starts
+without the Secret; the package then falls back to a public placeholder that its
+condition rejects (a real ID has at least 32 characters). Home Assistant reads the
+variable at start only: after sealing or rotating, sync and run
+`kubectl -n home-assistant rollout restart deployment/home-assistant`.
+
+**`local_only`** holds through the gateway: the Home proxy uses the TCP peer as the
+client address and appends it to `X-Forwarded-For`; Home Assistant trusts only the pod
+network and loopback as proxies and takes the rightmost untrusted entry, so it sees the client's own
+address and a forged header cannot change it. It admits any private address, so it
+blocks nothing that the gateway's source ranges do not already block; it is a second
+check, not a restriction to the client. The router rule `home-ha-https` lets Home reach
+the gateway VIP on TCP `443`, and the certificate is publicly trusted.
+
+**Wake-on-LAN across VLANs.** A magic packet broadcast does not leave its VLAN, and the
+gateway does not forward directed broadcasts (UniFi exposes no setting for it), so the
+TV, in Home with the client, is woken by the client. The PC is woken by a routed unicast
+packet: the router rule `ha-windowspc-wol` lets the worker send UDP `9` to the PC's
+reserved address in Admin, and the Wake on LAN button (set up in the UI with the PC's
+MAC, its reserved address as the broadcast address and port `9`) sends it there. A
+routed packet reaches a sleeping PC only while the gateway can resolve its address:
+enable **ARP offload** (and NS offload) on the PC's network adapter so it answers ARP
+while asleep, wake from sleep rather than shutdown, and enable Wake-on-LAN in the BIOS
+and the adapter (**Wake on Magic Packet**, *Allow this device to wake the computer*).
+Without ARP offload the first packet after the PC sleeps may arrive, but later ones
+fail once the gateway's ARP entry expires. Nothing in Servers or Home can broadcast in
+Admin.
+
+What is set by hand, outside this repository:
+
+| Where | Setting |
+| --- | --- |
+| Package | `tv_source`: the client's name in `state_attr('media_player.lg_c4', 'source_list')`, replacing `REPLACE_WITH_MOONLIGHT_HDMI_SOURCE` |
+| Home Assistant UI | **Wake on LAN** integration for the PC, entity ID renamed to `button.windowspc_01_wake_on_lan` |
+| TV | **Turn on via Wi-Fi** under *External Devices > TV On With Mobile*; despite its name it also lets the wired port wake the TV |
+| PC | BIOS Wake-on-LAN, adapter wake and ARP offload, sleep instead of shutdown |
+| Client | the webhook ID and the TV's wired MAC in its private Ansible inputs |
+
+Check from the client after rollout:
+
+```bash
+curl -sS -m 3 -o /dev/null -w '%{http_code}\n' -X POST \
+  -H 'Content-Type: application/json' -d '{"event": "wake"}' \
+  "https://ha.thecavespace.net/api/webhook/$WEBHOOK_ID"
+```
+
+It prints `200`; the automation's trace (**Settings > Automations > Moonlight console
+power > Traces**) shows each step. A wrong ID also prints `200` but leaves no trace.
 
 ## Bootstrap and platform changes
 
