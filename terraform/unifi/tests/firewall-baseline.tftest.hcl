@@ -243,7 +243,7 @@ run "least_privilege_access_matrix" {
   }
 }
 
-run "admin_lg_developer_mode_is_limited_to_the_tv" {
+run "admin_home_access_is_limited_to_the_tv_and_moonlight_client" {
   command = plan
 
   assert {
@@ -260,7 +260,7 @@ run "admin_lg_developer_mode_is_limited_to_the_tv" {
       !try(local.firewall_rules.admin-lg-devmode.source.invert_ips, false) &&
       !try(local.firewall_rules.admin-lg-devmode.destination.invert_ips, false)
     )
-    error_message = "Admin may access only LG Developer Mode SSH and Key Server on the TV, with stateful replies."
+    error_message = "Admin may reach Home only through LG Developer Mode on the TV and SSH on the Moonlight client; the TV rule must allow only SSH and Key Server, with stateful replies."
   }
 }
 
