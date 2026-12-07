@@ -24,6 +24,12 @@ locals {
       ip                 = "10.0.40.107"
       allow_dynamic_pool = true
     }
+    moonlightos = {
+      mac                = var.infrastructure_macs["moonlightos"]
+      network            = "orbit"
+      ip                 = "10.0.40.119"
+      allow_dynamic_pool = true
+    }
     office-light = {
       mac                = var.infrastructure_macs["office-light"]
       network            = "stardust"
