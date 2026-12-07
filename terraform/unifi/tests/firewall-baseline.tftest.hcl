@@ -61,6 +61,11 @@ override_resource {
 }
 
 override_resource {
+  target = module.reservations.unifi_client.this["moonlight-01"]
+  values = { id = "02:00:00:00:00:41", mac = "02:00:00:00:00:41" }
+}
+
+override_resource {
   target = module.reservations.unifi_client.this["office-light"]
   values = { id = "02:00:00:00:00:53", mac = "02:00:00:00:00:53" }
 }
@@ -106,6 +111,7 @@ variables {
     worker-01         = "02:00:00:00:00:12"
     front-door-camera = "02:00:00:00:00:51"
     lg-tv             = "02:00:00:00:00:40"
+    moonlight-01      = "02:00:00:00:00:41"
     office-light      = "02:00:00:00:00:53"
     sonoff-zigbee     = "02:00:00:00:00:52"
     tv-ambient        = "02:00:00:00:00:50"
@@ -197,6 +203,9 @@ run "least_privilege_access_matrix" {
             )) || (rule.destination.zone == "orbit" && try(
             rule.destination.ips == [local.dhcp_reservations["lg-tv"].ip] &&
             rule.destination.ports == "9922,9991", false
+            )) || (rule.destination.zone == "orbit" && try(
+            rule.destination.ips == [local.dhcp_reservations["moonlight-01"].ip] &&
+            rule.destination.ports == "22", false
           ))
         ))
       ]) &&
@@ -204,7 +213,7 @@ run "least_privilege_access_matrix" {
       local.firewall_rules.admin-management.destination.zone == "mission-control" &&
       local.firewall_rules.admin-gateway.destination.zone == "gateway"
     )
-    error_message = "Admin may reach only the exact SONOFF console and LG Developer Mode ports in client networks."
+    error_message = "Admin may reach only the exact SONOFF console, LG Developer Mode and Moonlight client SSH ports in client networks."
   }
   assert {
     condition = alltrue([
@@ -241,7 +250,7 @@ run "admin_lg_developer_mode_is_limited_to_the_tv" {
     condition = (
       toset([for name, rule in local.firewall_rules : name
         if rule.source.zone == "apollo" && rule.destination.zone == "orbit"
-      ]) == toset(["admin-lg-devmode"]) &&
+      ]) == toset(["admin-lg-devmode", "admin-moonlight-ssh"]) &&
       local.firewall_rules.admin-lg-devmode.destination.ips == ["10.0.40.107"] &&
       local.firewall_rules.admin-lg-devmode.destination.ports == "9922,9991" &&
       local.firewall_rules.admin-lg-devmode.protocol == "tcp" &&
@@ -252,6 +261,30 @@ run "admin_lg_developer_mode_is_limited_to_the_tv" {
       !try(local.firewall_rules.admin-lg-devmode.destination.invert_ips, false)
     )
     error_message = "Admin may access only LG Developer Mode SSH and Key Server on the TV, with stateful replies."
+  }
+}
+
+run "admin_reaches_the_moonlight_client_only_over_ssh" {
+  command = plan
+
+  assert {
+    condition = (
+      local.dhcp_reservations["moonlight-01"].network == "orbit" &&
+      local.dhcp_reservations["moonlight-01"].ip == "10.0.40.119" &&
+      local.dhcp_reservations["moonlight-01"].allow_dynamic_pool &&
+      local.private_dns_records["moonlight-01"].name == "moonlight-01.thecavespace.net" &&
+      local.private_dns_records["moonlight-01"].address == local.dhcp_reservations["moonlight-01"].ip &&
+      toset([for name, rule in local.firewall_rules : name
+        if contains(try(rule.source.ips, []), "10.0.40.119") || contains(try(rule.destination.ips, []), "10.0.40.119")
+      ]) == toset(["admin-moonlight-ssh"]) &&
+      local.firewall_rules.admin-moonlight-ssh.source == { zone = "apollo" } &&
+      local.firewall_rules.admin-moonlight-ssh.destination == { zone = "orbit", ips = ["10.0.40.119"], ports = "22" } &&
+      local.firewall_rules.admin-moonlight-ssh.protocol == "tcp" &&
+      local.firewall_rules.admin-moonlight-ssh.ip_version == "IPV4" &&
+      try(local.firewall_rules.admin-moonlight-ssh.reply, true) &&
+      try(local.firewall_rules.admin-moonlight-ssh.track_state, true)
+    )
+    error_message = "Admin may initiate only TCP 22 to the reserved Moonlight client in Home, with stateful replies."
   }
 }
 
@@ -454,6 +487,9 @@ run "home_https_uses_only_its_private_gateway" {
         }
         lg-tv = {
           name = "lg-tv.thecavespace.net", address = local.dhcp_reservations["lg-tv"].ip
+        }
+        moonlight-01 = {
+          name = "moonlight-01.thecavespace.net", address = local.dhcp_reservations["moonlight-01"].ip
         }
         office-light = {
           name = "office-light.thecavespace.net", address = local.dhcp_reservations["office-light"].ip
