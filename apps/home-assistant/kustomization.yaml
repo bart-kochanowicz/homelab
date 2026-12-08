@@ -12,6 +12,8 @@ resources:
   - deployment.yaml
   - service.yaml
   - httproute.yaml
+  # MOONLIGHT_CONSOLE_WEBHOOK_ID for the Moonlight console package.
+  - sealed-secret.yaml
 
 # One ConfigMap per directory of config/, which mirrors the layout of /config. The names
 # get a content hash, so a change to any of them rolls the pod. A new file in one of
