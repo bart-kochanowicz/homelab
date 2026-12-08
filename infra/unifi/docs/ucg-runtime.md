@@ -41,12 +41,13 @@ mkdir -p /data/ucg-runtime
 vi /data/ucg-runtime/static-neighbours
 install -m 0755 ucg-runtime.sh /data/on_boot.d/20-ucg-runtime.sh
 
-# Stop the running loop, and the loop of the former leox-management.sh, then start this one.
-for pidfile in /run/ucg-runtime.pid /run/leox-management.pid; do
-  [ -f "$pidfile" ] && kill "$(cat "$pidfile")" && rm -f "$pidfile"
-done
-rm -f /data/on_boot.d/20-leox-management.sh
+# Stop the running loop, then start the new one.
+[ -f /run/ucg-runtime.pid ] && kill "$(cat /run/ucg-runtime.pid)"
 /data/on_boot.d/20-ucg-runtime.sh
+
+# Once, when moving from the former leox-management.sh: its loop ignores SIGTERM.
+pkill -KILL -f '^/bin/bash /data/on_boot.d/20-leox-management.sh'
+rm -f /run/leox-management.pid /data/on_boot.d/20-leox-management.sh
 ```
 
 `udm-boot.service` ("UniFi Common") runs every executable in `/data/on_boot.d` at boot;
@@ -57,6 +58,7 @@ service still exists (`systemctl status udm-boot`).
 
 ```bash
 cat /run/ucg-runtime.pid && kill -0 "$(cat /run/ucg-runtime.pid)" && echo running
+ps -eo args | grep -c '^/bin/bash /data/on_boot.d/20-'   # 1
 ip neigh show <host address>          # ... lladdr <mac> PERMANENT
 journalctl -t ucg-runtime --since today
 ```

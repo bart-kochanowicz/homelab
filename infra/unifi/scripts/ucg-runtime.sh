@@ -105,13 +105,17 @@ ensure_static_neighbours() {
 }
 
 (
-    trap 'rm -f "$PIDFILE"' EXIT INT TERM
+    # TERM and INT end the loop; a trap that only cleaned up would let it run on.
+    trap 'rm -f "$PIDFILE"' EXIT
+    trap 'exit 0' INT TERM
 
     while true; do
         ensure_leox_management
         ensure_static_neighbours
 
-        sleep "$CHECK_INTERVAL"
+        # In the background, so a signal ends the wait at once instead of after the sleep.
+        sleep "$CHECK_INTERVAL" &
+        wait "$!"
     done
 ) &
 
