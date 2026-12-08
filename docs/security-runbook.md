@@ -604,6 +604,31 @@ Without ARP offload the first packet after the PC sleeps may arrive, but later o
 fail once the gateway's ARP entry expires. Nothing in Servers or Home can broadcast in
 Admin.
 
+On the Windows PC, in an elevated PowerShell (the adapter name is in `Get-NetAdapter`):
+
+```powershell
+Set-NetAdapterPowerManagement -Name '<adapter>' -ArpOffload Enabled -NSOffload Enabled `
+  -WakeOnMagicPacket Enabled
+Get-NetAdapterPowerManagement -Name '<adapter>' |
+  Format-List ArpOffload, NSOffload, WakeOnMagicPacket, DeviceSleepOnDisconnect
+powercfg /devicequery wake_armed     # the adapter must be listed
+powercfg /a                          # which sleep state the PC uses
+powercfg /change hibernate-timeout-ac 0
+```
+
+In Device Manager, the adapter's *Power Management* tab must have *Allow this device to
+wake the computer* and *Only allow a magic packet to wake the computer* ticked. Turning
+off hibernation after sleep (the last command) matters: ARP offload works in sleep, not
+in hibernation or shutdown. Some drivers name the options differently under *Advanced*
+(for example *ARP Offload*, *NS Offload*, *Wake on Magic Packet*); the PowerShell output
+is the reference.
+
+To prove ARP offload, put the PC to sleep for at least 30 minutes, long enough for the
+gateway's ARP entry to expire, then press `button.windowspc_01_wake_on_lan` in Home
+Assistant: the PC must wake within a few seconds. Moonlight's own *Wake PC* sends a
+unicast packet to the same address, so it works from the client under the same
+condition.
+
 What is set by hand, outside this repository:
 
 | Where | Setting |
