@@ -12,6 +12,7 @@ regexes = [
 ]
 paths = [
   '''^apps/n8n/sealed-secret\.yaml$''',
+  '''^apps/home-assistant/sealed-secret\.yaml$''',
   '''^apps/semaphore/sealed-secret\.yaml$''',
   '''^apps/webos-dev-mode/sealed-secret\.yaml$''',
   # Full-history scans include this removed manifest's ciphertext.

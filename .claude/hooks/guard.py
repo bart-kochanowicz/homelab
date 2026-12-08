@@ -59,6 +59,10 @@ PRIVATE_PATHS = (
         r"(^|/)srv/terraform/semaphore-runner/(home|inputs)(/|$)",
         "holds the Semaphore runner's token and read-only credentials",
     ),
+    (
+        r"(^|/)data/ucg-runtime/static-neighbours$",
+        "lists the MAC addresses the gateway pins (infra/unifi/docs/ucg-runtime.md)",
+    ),
 )
 LOCAL_INPUTS = r"(^|/)[^/]+\.tfvars(\.json)?$"
 

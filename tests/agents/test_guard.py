@@ -162,6 +162,10 @@ class LiveChangeTests(unittest.TestCase):
                 "ssh houston-01 sudo cat /srv/terraform/semaphore-runner/home/garage-readonly.credentials",
                 "ssh houston-01 'sudo ls /srv/terraform/semaphore-runner/inputs'",
                 "ssh houston-01 cat /srv/terraform/workspaces/garage-readonly.credentials",
+                "cat /data/ucg-runtime/static-neighbours",
+                "ssh root@192.168.1.1 cat /data/ucg-runtime/static-neighbours",
+                "ssh root@192.168.1.1 'cat /data/ucg-runtime/static-neighbours'",
+                "ssh root@192.168.1.1 'vi /data/ucg-runtime/static-neighbours'",
             ],
         )
 
@@ -193,6 +197,7 @@ class PrivateFileTests(unittest.TestCase):
                 "/srv/terraform/semaphore-runner/home/runner-token",
                 "/srv/terraform/semaphore-runner/inputs/unifi.tfvars",
                 "/srv/terraform/workspaces/garage-readonly.credentials",
+                "/data/ucg-runtime/static-neighbours",
             ):
                 with self.subTest(tool=tool, path=path):
                     self.assertEqual(decision(tool, {"file_path": path}), "deny")
@@ -234,7 +239,12 @@ class PrivateFileTests(unittest.TestCase):
         self.assertEqual(decision("Grep", {"pattern": "name", "path": "apps"}), "")
 
     def test_tracked_files_pass_through(self):
-        for path in ("README.md", "system/backups/ca.crt", "talos/patches/dns.yaml"):
+        for path in (
+            "README.md",
+            "system/backups/ca.crt",
+            "talos/patches/dns.yaml",
+            "infra/unifi/scripts/ucg-runtime.sh",
+        ):
             with self.subTest(path=path):
                 self.assertEqual(decision("Read", {"file_path": path}), "")
 

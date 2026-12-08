@@ -1,0 +1,110 @@
+# Moonlight console: the MoonlightOS client (Home) tells Home Assistant when it wakes
+# and when it goes to sleep. On wake, Home Assistant wakes the Sunshine PC and puts the
+# LG TV on the client's HDMI input; on sleep, it may turn the TV off, but only while the
+# TV still shows that input. The client wakes the TV itself: the magic packet must be a
+# broadcast in Home, which Home Assistant (Servers) cannot send. See the Moonlight
+# console section of docs/security-runbook.md.
+
+# Off by default: turning the TV off when the client sleeps is opt-in, from the UI.
+input_boolean:
+  moonlight_console_tv_off_on_sleep:
+    name: Moonlight console turns the TV off on sleep
+    icon: mdi:television-off
+
+automation moonlight_console:
+  - id: moonlight_console_power
+    alias: Moonlight console power
+    description: >-
+      Follows the MoonlightOS client's webhook. "wake" wakes the Sunshine PC and switches
+      the LG TV to the client's HDMI input once the TV is on; "sleep" turns the TV off if
+      the option is on and the TV still shows that input.
+    # A newer event replaces one still running, so a sleep stops a wake that is still
+    # waiting for the TV.
+    mode: restart
+    triggers:
+      # The ID is the only credential: anyone who can reach Home Assistant (through the
+      # Home gateway or directly on the worker) and knows it can run this. It comes from the SealedSecret home-assistant-webhooks (key
+      # moonlight-console) as an environment variable; until that exists the default
+      # below, which is public, is used and the condition rejects every call.
+      # local_only accepts private source addresses only; through the gateway Home
+      # Assistant sees the client's own address (see the runbook).
+      - trigger: webhook
+        webhook_id: !env_var MOONLIGHT_CONSOLE_WEBHOOK_ID moonlight-console-unset
+        allowed_methods:
+          - POST
+        local_only: true
+    conditions:
+      # A real ID is a random string of at least 32 characters; the default is not.
+      - condition: template
+        value_template: "{{ trigger.webhook_id | length >= 32 }}"
+    variables:
+      # The TV (webostv, set up in the UI), the name of the client's input in its
+      # source_list (the client is on HDMI 3; "Moonlight" in that list is the webOS
+      # app, not the client), and the Wake on LAN button of the PC (set up in the UI).
+      tv: media_player.lg_c4
+      tv_source: HDMI 3
+      pc_wake_button: button.windowspc_01_wake_on_lan
+      event: >-
+        {% set body = trigger.json | default({}) %}
+        {{ body.event if body is mapping and body.event is string else '' }}
+    actions:
+      - choose:
+          - conditions: "{{ event == 'wake' }}"
+            sequence:
+              # First, since the PC takes longest. A packet to a PC that is already on
+              # does nothing. A missing button only logs a warning; continue_on_error
+              # keeps a failed press from stopping the TV switch.
+              - action: button.press
+                target:
+                  entity_id: "{{ pc_wake_button }}"
+                continue_on_error: true
+              # The client sent the TV's magic packet; webostv sees the TV within about
+              # ten seconds of it starting.
+              - wait_template: "{{ states(tv) not in ['off', 'unavailable', 'unknown'] }}"
+                timeout: "00:01:30"
+                continue_on_timeout: true
+              - if: "{{ not wait.completed }}"
+                then:
+                  - action: system_log.write
+                    data:
+                      level: warning
+                      logger: homeassistant.components.automation.moonlight_console_power
+                      message: >-
+                        Moonlight console: the TV did not come on within 90 seconds of
+                        the client waking; check the client's magic packet and the TV's
+                        "Turn on via Wi-Fi" option.
+                  - stop: The TV did not come on.
+              # Right after it starts the TV may ignore the first switch, so check and
+              # try once more.
+              - repeat:
+                  count: 2
+                  sequence:
+                    - if: "{{ state_attr(tv, 'source') != tv_source }}"
+                      then:
+                        - action: media_player.select_source
+                          target:
+                            entity_id: "{{ tv }}"
+                          data:
+                            source: "{{ tv_source }}"
+                        - delay: "00:00:05"
+          - conditions: "{{ event == 'sleep' }}"
+            sequence:
+              # Nothing for the PC: it goes to sleep by its own power plan.
+              - if:
+                  - condition: state
+                    entity_id: input_boolean.moonlight_console_tv_off_on_sleep
+                    state: "on"
+                  - "{{ states(tv) not in ['off', 'unavailable', 'unknown'] }}"
+                  - "{{ state_attr(tv, 'source') == tv_source }}"
+                then:
+                  - action: media_player.turn_off
+                    target:
+                      entity_id: "{{ tv }}"
+        default:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: homeassistant.components.automation.moonlight_console_power
+              message: >-
+                Moonlight console webhook: ignored a call without a known event
+                ({{ (event | string)[:40] if event else 'no "event" in a JSON body' }}).

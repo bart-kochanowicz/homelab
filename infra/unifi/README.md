@@ -53,4 +53,4 @@ LEOX management uses a WAN-side route and SNAT.
 ## WAN support
 
 - [Netia GPON WAN](docs/wan-netia.md)
-- [LEOX runtime support](scripts/leox-management.sh)
+- [UCG-Fiber runtime watchdog](docs/ucg-runtime.md): LEOX management and static neighbours
