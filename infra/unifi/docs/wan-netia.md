@@ -15,17 +15,10 @@ LEOX parameter backup outside Git.
 
 ## Persistent management access
 
-[`leox-management.sh`](../scripts/leox-management.sh) runs from the UCG-Fiber's
-`unifi-common` / `on_boot.d` hook at `/data/on_boot.d/20-leox-management.sh`.
-Install and start it on the gateway:
-
-```bash
-install -m 0755 leox-management.sh /data/on_boot.d/20-leox-management.sh
-/data/on_boot.d/20-leox-management.sh
-```
-
-Every 60 seconds, the watchdog checks for `eth6` and `eth6.35`, restores the
-host address and route, and restores SNAT after UniFi rebuilds the firewall.
+The [UCG-Fiber runtime watchdog](ucg-runtime.md) restores the management
+access: every 60 seconds it checks for `eth6` and `eth6.35`, restores the host
+address and route, and restores SNAT after UniFi rebuilds the firewall. Install
+it as described there.
 
 ## Verification and recovery
 
@@ -46,4 +39,5 @@ For WAN recovery, verify the 1 Gbps SFP link, GPON registration, VLAN 35,
 PPPoE session and public WAN IP. On LEOX, `diag gpon get onu-state` must
 report `Operation State(O5)`. Restore the private LEOX parameter backup if
 GPON registration fails. For management recovery, verify the `/32` address,
-host route and SNAT rule, then restart the watchdog if needed.
+host route and SNAT rule, then restart the watchdog if needed
+([UCG-Fiber runtime watchdog](ucg-runtime.md#install-or-update)).

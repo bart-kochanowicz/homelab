@@ -595,39 +595,41 @@ gateway does not forward directed broadcasts (UniFi exposes no setting for it), 
 TV, in Home with the client, is woken by the client. The PC is woken by a routed unicast
 packet: the router rule `ha-windowspc-wol` lets the worker send UDP `9` to the PC's
 reserved address in Admin, and the Wake on LAN button (set up in the UI with the PC's
-MAC, its reserved address as the broadcast address and port `9`) sends it there. A
-routed packet reaches a sleeping PC only while the gateway can resolve its address:
-enable **ARP offload** (and NS offload) on the PC's network adapter so it answers ARP
-while asleep, wake from sleep rather than shutdown, and enable Wake-on-LAN in the BIOS
-and the adapter (**Wake on Magic Packet**, *Allow this device to wake the computer*).
-Without ARP offload the first packet after the PC sleeps may arrive, but later ones
-fail once the gateway's ARP entry expires. Nothing in Servers or Home can broadcast in
-Admin.
+MAC, its reserved address as the broadcast address and port `9`) sends it there. The
+Moonlight client sends the same packet to UDP `9` and `47998` (`home-sunshine-udp`
+admits the latter). A routed packet leaves the gateway only if the gateway can resolve
+the PC's address, and the PC's Realtek RTL8125 does not answer ARP in S3, with ARP
+offload on and with drivers 10.68 and 10.80: within a minute of the PC going to sleep
+the gateway's entry is `INCOMPLETE` and the packets are dropped, while a packet from a
+device in Admin that still has the PC cached wakes it in about 10 seconds. The
+[UCG-Fiber runtime watchdog](../infra/unifi/docs/ucg-runtime.md) therefore keeps a
+permanent ARP entry for the PC on the gateway; with it, the client woke the PC in 8
+seconds. Nothing in Servers or Home can broadcast in Admin.
 
-On the Windows PC, in an elevated PowerShell (the adapter name is in `Get-NetAdapter`):
+On the PC, enable Wake-on-LAN in the BIOS and on the adapter, wake from sleep rather
+than shutdown, and keep hibernation off. In an elevated PowerShell (the adapter name is
+in `Get-NetAdapter`):
 
 ```powershell
-Set-NetAdapterPowerManagement -Name '<adapter>' -ArpOffload Enabled -NSOffload Enabled `
-  -WakeOnMagicPacket Enabled
+Set-NetAdapterPowerManagement -Name '<adapter>' -WakeOnMagicPacket Enabled
 Get-NetAdapterPowerManagement -Name '<adapter>' |
-  Format-List ArpOffload, NSOffload, WakeOnMagicPacket, DeviceSleepOnDisconnect
+  Format-List ArpOffload, NSOffload, WakeOnMagicPacket, WakeOnPattern
 powercfg /devicequery wake_armed     # the adapter must be listed
-powercfg /a                          # which sleep state the PC uses
+powercfg /a                          # Standby (S3) must be available
 powercfg /change hibernate-timeout-ac 0
 ```
 
 In Device Manager, the adapter's *Power Management* tab must have *Allow this device to
-wake the computer* and *Only allow a magic packet to wake the computer* ticked. Turning
-off hibernation after sleep (the last command) matters: ARP offload works in sleep, not
-in hibernation or shutdown. Some drivers name the options differently under *Advanced*
-(for example *ARP Offload*, *NS Offload*, *Wake on Magic Packet*); the PowerShell output
-is the reference.
+wake the computer* and *Only allow a magic packet to wake the computer* ticked; with
+*Wake on pattern match* on, ordinary traffic to the PC wakes it too. Localised drivers
+name the *Advanced* options differently; the PowerShell output is the reference.
 
-To prove ARP offload, put the PC to sleep for at least 30 minutes, long enough for the
-gateway's ARP entry to expire, then press `button.windowspc_01_wake_on_lan` in Home
-Assistant: the PC must wake within a few seconds. Moonlight's own *Wake PC* sends a
-unicast packet to the same address, so it works from the client under the same
-condition.
+To check the whole path, put the PC to sleep, wait at least two minutes, then on the
+gateway `ip neigh show <PC address>` must still say `PERMANENT`, and
+`button.windowspc_01_wake_on_lan` in Home Assistant (or the client) must wake the PC
+within a few seconds. To see whether a sleeping PC answers ARP at all, from a Mac in
+Admin: `sudo arp -d <PC address>; ping -c 3 <PC address>; arp -n <PC address>`
+(`(incomplete)` means it does not).
 
 What is set by hand, outside this repository:
 
@@ -636,7 +638,8 @@ What is set by hand, outside this repository:
 | Package | `tv_source`: the client's name in `state_attr('media_player.lg_c4', 'source_list')`, replacing `REPLACE_WITH_MOONLIGHT_HDMI_SOURCE` |
 | Home Assistant UI | **Wake on LAN** integration for the PC, entity ID renamed to `button.windowspc_01_wake_on_lan` |
 | TV | **Turn on via Wi-Fi** under *External Devices > TV On With Mobile*; despite its name it also lets the wired port wake the TV |
-| PC | BIOS Wake-on-LAN, adapter wake and ARP offload, sleep instead of shutdown |
+| PC | BIOS Wake-on-LAN, adapter wake (magic packet only), sleep instead of shutdown |
+| UCG-Fiber | `/data/ucg-runtime/static-neighbours` with the PC's address and MAC, and the runtime watchdog installed |
 | Client | the webhook ID and the TV's wired MAC in its private Ansible inputs |
 
 Check from the client after rollout:
