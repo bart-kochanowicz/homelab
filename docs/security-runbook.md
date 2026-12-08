@@ -635,7 +635,6 @@ What is set by hand, outside this repository:
 
 | Where | Setting |
 | --- | --- |
-| Package | `tv_source`: the client's name in `state_attr('media_player.lg_c4', 'source_list')`, replacing `REPLACE_WITH_MOONLIGHT_HDMI_SOURCE` |
 | Home Assistant UI | **Wake on LAN** integration for the PC, entity ID renamed to `button.windowspc_01_wake_on_lan` |
 | TV | **Turn on via Wi-Fi** under *External Devices > TV On With Mobile*; despite its name it also lets the wired port wake the TV |
 | PC | BIOS Wake-on-LAN, adapter wake (magic packet only), sleep instead of shutdown |

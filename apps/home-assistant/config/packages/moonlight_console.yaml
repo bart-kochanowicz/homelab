@@ -39,9 +39,10 @@ automation moonlight_console:
         value_template: "{{ trigger.webhook_id | length >= 32 }}"
     variables:
       # The TV (webostv, set up in the UI), the name of the client's input in its
-      # source_list, and the Wake on LAN button of the PC (set up in the UI).
+      # source_list (the client is on HDMI 3; "Moonlight" in that list is the webOS
+      # app, not the client), and the Wake on LAN button of the PC (set up in the UI).
       tv: media_player.lg_c4
-      tv_source: REPLACE_WITH_MOONLIGHT_HDMI_SOURCE
+      tv_source: HDMI 3
       pc_wake_button: button.windowspc_01_wake_on_lan
       event: >-
         {% set body = trigger.json | default({}) %}
