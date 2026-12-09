@@ -1295,8 +1295,12 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         variables = automation["variables"]
         self.assertEqual(variables["pc_sleep_button"], "button.windowspc_01_sleep")
         self.assertEqual(variables["pc_last_active"], "sensor.windowspc_01_lastactive")
-        self.assertEqual(variables["pc_sleep_delay_sec"], 120)
-        self.assertEqual(variables["pc_input_grace_sec"], 15)
+        self.assertEqual(variables["pc_sleep_delay_sec"], 15)
+        self.assertEqual(variables["pc_input_grace_sec"], 5)
+        # The wait must outlast the grace and one 10 s report of the agent's sensor.
+        self.assertGreaterEqual(
+            variables["pc_sleep_delay_sec"], variables["pc_input_grace_sec"] + 10
+        )
         # Taken when the call arrives, before any delay.
         self.assertEqual(variables["slept_at"], "{{ now().isoformat() }}")
         (action,) = automation["actions"]
