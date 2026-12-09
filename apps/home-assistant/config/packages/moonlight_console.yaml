@@ -45,10 +45,12 @@ automation moonlight_console:
         value_template: "{{ trigger.webhook_id | length >= 32 }}"
     variables:
       # The TV (webostv, set up in the UI), the name of the client's input in its
-      # source_list (the client is on HDMI 3; "Moonlight" in that list is the webOS
-      # app, not the client), and the Wake on LAN button of the PC (set up in the UI).
+      # source_list, and the Wake on LAN button of the PC (set up in the UI). The client
+      # is on HDMI 3, renamed "MoonlightOS" on the TV; the list shows the input's name,
+      # so renaming the input on the TV needs this value changed. "Moonlight" in that
+      # list is the webOS app, not the client.
       tv: media_player.lg_c4
-      tv_source: HDMI 3
+      tv_source: MoonlightOS
       pc_wake_button: button.windowspc_01_wake_on_lan
       # HASS.Agent on the PC (over MQTT, device name windowspc-01): its WinformsSleep
       # command, which suspends to S3 even when hibernation is on, and its lastactive
