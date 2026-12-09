@@ -38,6 +38,13 @@ data:
     topic write homeassistant/binary_sensor/front-door-camera/+/config
     topic write homeassistant/event/front-door-camera/+/config
     topic read doorview/front-door-camera/live/set
+
+    # HASS.Agent on the Sunshine PC, device name windowspc-01: its own discovery, state,
+    # availability and command topics, and its notification and media player topics.
+    user windowspc-01
+    topic readwrite homeassistant/+/windowspc-01/#
+    topic readwrite hass.agent/+/windowspc-01
+    topic readwrite hass.agent/+/windowspc-01/#
   # The front-door camera's wake-up relay (the doorview-wake container).
   doorview-wake.py: |
     """Wake-up relay for the front-door camera (open-doorview, docs/remote-wake.md).

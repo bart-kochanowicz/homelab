@@ -5,6 +5,7 @@ from .support import GatewayTestCase, acl_allows, acl_rules
 CAMERA = "10.0.50.190"
 HOME_ASSISTANT_WORKER = "10.0.70.12"
 BROKER_VIP = "10.0.70.202"
+SUNSHINE_PC = "10.0.80.127"
 
 
 class MosquittoTests(GatewayTestCase):
@@ -122,6 +123,12 @@ class MosquittoTests(GatewayTestCase):
                 "topic write homeassistant/binary_sensor/front-door-camera/+/config",
                 "topic write homeassistant/event/front-door-camera/+/config",
                 "topic read doorview/front-door-camera/live/set",
+                "# HASS.Agent on the Sunshine PC, device name windowspc-01: its own discovery, state,",
+                "# availability and command topics, and its notification and media player topics.",
+                "user windowspc-01",
+                "topic readwrite homeassistant/+/windowspc-01/#",
+                "topic readwrite hass.agent/+/windowspc-01",
+                "topic readwrite hass.agent/+/windowspc-01/#",
             ],
         )
 
@@ -183,7 +190,9 @@ class MosquittoTests(GatewayTestCase):
             item for item in self.broker_resources() if item["kind"] == "ConfigMap"
         )
         rules = acl_rules(config["data"]["acl"])
-        self.assertEqual(set(rules), {"home-assistant", "front-door-camera"})
+        self.assertEqual(
+            set(rules), {"home-assistant", "front-door-camera", "windowspc-01"}
+        )
         camera = "front-door-camera"
         prefix = "doorview/front-door-camera"
         # The only read grant: the live view command, one topic and no wildcard.
@@ -232,6 +241,41 @@ class MosquittoTests(GatewayTestCase):
                 acl_allows(rules, "home-assistant", access, f"{prefix}/live/set")
             )
 
+    def test_pc_agent_uses_only_its_own_device_topics(self):
+        config = next(
+            item for item in self.broker_resources() if item["kind"] == "ConfigMap"
+        )
+        rules = acl_rules(config["data"]["acl"])
+        pc = "windowspc-01"
+        # What HASS.Agent publishes and subscribes to under its device name.
+        for topic in (
+            "homeassistant/sensor/windowspc-01/lastactive/config",
+            "homeassistant/sensor/windowspc-01/lastactive/state",
+            "homeassistant/sensor/windowspc-01/availability",
+            "homeassistant/button/windowspc-01/sleep/config",
+            "homeassistant/button/windowspc-01/sleep/set",
+            "homeassistant/button/windowspc-01/sleep/action",
+            "hass.agent/devices/windowspc-01",
+            "hass.agent/notifications/windowspc-01",
+            "hass.agent/media_player/windowspc-01/cmd",
+        ):
+            for access in ("read", "write"):
+                self.assertTrue(acl_allows(rules, pc, access, topic), topic)
+        # Nothing of another device, the camera or the broker.
+        for topic in (
+            "homeassistant/sensor/front-door-camera/battery/config",
+            "homeassistant/button/windowspc-02/sleep/set",
+            "homeassistant/status",
+            "doorview/front-door-camera/live/set",
+            "doorview/front-door-camera/snapshot",
+            "hass.agent/devices/other",
+            "$SYS/broker/uptime",
+        ):
+            for access in ("read", "write"):
+                self.assertFalse(acl_allows(rules, pc, access, topic), topic)
+        for pattern in ("#", "homeassistant/#", "hass.agent/#", "doorview/#"):
+            self.assertFalse(acl_allows(rules, pc, "read", pattern), pattern)
+
     def test_broker_vip_is_allocated_only_to_the_broker_service(self):
         service = next(
             item for item in self.broker_resources() if item["kind"] == "Service"
@@ -273,7 +317,7 @@ class MosquittoTests(GatewayTestCase):
         self.assertEqual(spec["externalTrafficPolicy"], "Local")
         self.assertEqual(
             spec["loadBalancerSourceRanges"],
-            [CAMERA + "/32", HOME_ASSISTANT_WORKER + "/32"],
+            [CAMERA + "/32", HOME_ASSISTANT_WORKER + "/32", SUNSHINE_PC + "/32"],
         )
         self.assertEqual(
             spec["ports"],
@@ -284,7 +328,7 @@ class MosquittoTests(GatewayTestCase):
         )
         self.assertIn("mosquitto", announcement["spec"]["ipAddressPools"])
 
-    def test_only_the_camera_and_home_assistant_reach_the_broker(self):
+    def test_only_the_camera_home_assistant_and_the_pc_reach_the_broker(self):
         policies = self.rendered("system-network-policies.yaml")
         in_namespace = [
             item
@@ -315,6 +359,8 @@ class MosquittoTests(GatewayTestCase):
             allow["spec"]["ingress"],
             [
                 {"fromCIDR": [CAMERA + "/32"], "toPorts": camera},
+                # The PC reaches MQTT only, never the camera's wake-up port.
+                {"fromCIDR": [SUNSHINE_PC + "/32"], "toPorts": port},
                 {"fromEntities": ["host", "remote-node"], "toPorts": port},
             ],
         )

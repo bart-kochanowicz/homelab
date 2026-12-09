@@ -28,6 +28,14 @@ spec:
               protocol: TCP
             - port: "7967"
               protocol: TCP
+    # HASS.Agent on the Sunshine PC in Admin, which Home Assistant uses to put it to
+    # sleep: MQTT only.
+    - fromCIDR:
+        - 10.0.80.127/32
+      toPorts:
+        - ports:
+            - port: "1883"
+              protocol: TCP
     # Home Assistant runs on a node's host network.
     - fromEntities:
         - host

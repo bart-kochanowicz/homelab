@@ -1260,9 +1260,9 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         (action,) = self.moonlight_console()["actions"]
         _, sleep = action["choose"]
         self.assertEqual(sleep["conditions"], "{{ event == 'sleep' }}")
-        (step,) = sleep["sequence"]
+        tv_step, _ = sleep["sequence"]
         self.assertEqual(
-            step["if"],
+            tv_step["if"],
             [
                 {
                     "condition": "state",
@@ -1273,8 +1273,63 @@ class HomeAssistantGatewayTests(GatewayTestCase):
                 "{{ state_attr(tv, 'source') == tv_source }}",
             ],
         )
+        # A TV that does not answer does not stop the PC step.
         self.assertEqual(
-            step["then"],
-            [{"action": "media_player.turn_off", "target": {"entity_id": "{{ tv }}"}}],
+            tv_step["then"],
+            [
+                {
+                    "action": "media_player.turn_off",
+                    "target": {"entity_id": "{{ tv }}"},
+                    "continue_on_error": True,
+                }
+            ],
         )
-        self.assertNotIn("button.press", json.dumps(sleep))
+        # The sleep branch never wakes the PC.
+        self.assertNotIn("pc_wake_button", json.dumps(sleep))
+
+    def test_moonlight_console_puts_only_an_unused_pc_to_sleep_when_enabled(self):
+        package = self.packages()["moonlight_console"]
+        option = package["input_boolean"]["moonlight_console_pc_sleep_on_sleep"]
+        self.assertNotIn("initial", option)
+        automation = self.moonlight_console()
+        variables = automation["variables"]
+        self.assertEqual(variables["pc_sleep_button"], "button.windowspc_01_sleep")
+        self.assertEqual(variables["pc_last_active"], "sensor.windowspc_01_lastactive")
+        self.assertEqual(variables["pc_sleep_delay_sec"], 120)
+        self.assertEqual(variables["pc_input_grace_sec"], 15)
+        # Taken when the call arrives, before any delay.
+        self.assertEqual(variables["slept_at"], "{{ now().isoformat() }}")
+        (action,) = automation["actions"]
+        _, sleep = action["choose"]
+        _, pc_step = sleep["sequence"]
+        self.assertEqual(
+            pc_step["if"],
+            [
+                {
+                    "condition": "state",
+                    "entity_id": "input_boolean.moonlight_console_pc_sleep_on_sleep",
+                    "state": "on",
+                }
+            ],
+        )
+        # The delay comes first: a wake within it restarts the automation, so the PC
+        # is never put to sleep under a client that came back.
+        delay, check, decide = pc_step["then"]
+        self.assertEqual(automation["mode"], "restart")
+        self.assertEqual(delay, {"delay": {"seconds": "{{ pc_sleep_delay_sec }}"}})
+        template = check["variables"]["pc_state"]
+        self.assertIn("states(pc_last_active) | as_datetime(none)", template)
+        self.assertIn("as_datetime(slept_at) + grace", template)
+        self.assertEqual(decide["if"], "{{ pc_state == 'idle' }}")
+        self.assertEqual(
+            decide["then"],
+            [
+                {
+                    "action": "button.press",
+                    "target": {"entity_id": "{{ pc_sleep_button }}"},
+                }
+            ],
+        )
+        self.assertNotIn("button.press", json.dumps(decide["else"]))
+        # Nothing else in the package touches the PC's agent.
+        self.assertEqual(json.dumps(automation).count("pc_sleep_button }}"), 1)

@@ -14,10 +14,12 @@ spec:
   loadBalancerClass: metallb.io/metallb
   allocateLoadBalancerNodePorts: false
   externalTrafficPolicy: Local
-  # The camera in IoT and Home Assistant, which runs on the worker's host network.
+  # The camera in IoT, Home Assistant, which runs on the worker's host network, and
+  # HASS.Agent on the Sunshine PC in Admin (MQTT only; see the pod policy).
   loadBalancerSourceRanges:
     - 10.0.50.190/32
     - 10.0.70.12/32
+    - 10.0.80.127/32
   selector:
     app.kubernetes.io/name: mosquitto
   ports:
