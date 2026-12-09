@@ -137,9 +137,9 @@ device may reach.
 | --- | --- |
 | Address | `mqtt.thecavespace.net`, `10.0.70.202`, TCP `1883`; plain MQTT without TLS |
 | Allocation | MetalLB pool `mosquitto`, bound to the `mosquitto` Service in its namespace |
-| Allowed sources | Camera `10.0.50.190` and the Home Assistant worker `10.0.70.12`, in the Service source ranges, the Cilium pod policy and the router |
-| Router | Terraform rule `camera-mqtt`: only `10.0.50.190` to the VIP on TCP `1883`, with stateful replies |
-| Users | `home-assistant` reads and writes every topic; `front-door-camera` writes `doorview/front-door-camera/#` and its own `sensor`, `binary_sensor` and `event` discovery topics, and reads only `doorview/front-door-camera/live/set` |
+| Allowed sources | Camera `10.0.50.190`, the Home Assistant worker `10.0.70.12` and the Sunshine PC `10.0.80.127` (TCP `1883` only), in the Service source ranges and the Cilium pod policy; the camera also in the router |
+| Router | Terraform rule `camera-mqtt`: only `10.0.50.190` to the VIP on TCP `1883`, with stateful replies; the PC is in Admin, which `admin-servers` already lets reach Servers |
+| Users | `home-assistant` reads and writes every topic; `front-door-camera` writes `doorview/front-door-camera/#` and its own `sensor`, `binary_sensor` and `event` discovery topics, and reads only `doorview/front-door-camera/live/set`; `windowspc-01` (HASS.Agent, see [Moonlight console](#moonlight-console)) reads and writes only `homeassistant/+/windowspc-01/#` and `hass.agent/+/windowspc-01[/#]` |
 
 Anonymous access is disabled. The password file is the SealedSecret
 `mosquitto-secret` (key `passwd`) in `apps/mosquitto/sealed-secret.yaml`; the pod
@@ -148,6 +148,20 @@ the file locally with `mosquitto_passwd` (`-c` for the first user; avoid `-b` ou
 a throwaway shell) and seal a Secret with `stringData.passwd` through
 [Sealed Secrets Web](../system/sealed-secrets-web/README.md). Keep the camera
 password for the camera's own configuration; never commit it.
+
+To add a user to the existing file without touching the other key of the Secret
+(`wake-pattern`), start from the live file, add the user with a password prompt, and
+seal only that key:
+
+```bash
+kubectl -n mosquitto get secret mosquitto-secret -o jsonpath='{.data.passwd}' | base64 -d > passwd
+mosquitto_passwd passwd <user>
+kubeseal --raw --scope strict --namespace mosquitto --name mosquitto-secret --from-file=passwd
+rm passwd
+```
+
+Replace `encryptedData.passwd` in `apps/mosquitto/sealed-secret.yaml` with the output,
+commit it, and after the sync run `kubectl -n mosquitto rollout restart deployment/mosquitto`.
 
 #### Motion snapshots
 
@@ -545,7 +559,7 @@ dashboard instead of the given path on current iOS. The notification opens the p
 The MoonlightOS client (a TV kiosk in Home, `moonlightos.thecavespace.net`) makes one
 button out of the game pad: when it wakes, the Sunshine PC (`windowspc-01`, Admin) wakes
 and the LG TV comes on showing the client's HDMI input; when it sleeps, the TV may turn
-off. The client and `apps/home-assistant/config/packages/moonlight_console.yaml` share
+off and the PC go to sleep. The client and `apps/home-assistant/config/packages/moonlight_console.yaml` share
 this contract:
 
 - The client sends `POST https://ha.thecavespace.net/api/webhook/<id>` with the JSON
@@ -560,8 +574,14 @@ this contract:
   logged as a warning under **Settings > System > Logs**. A newer call cancels one that
   is still waiting.
 - On `sleep`, it turns the TV off only when `input_boolean.moonlight_console_tv_off_on_sleep`
-  is on and the TV still shows the client's input. The option starts off; it is
-  switched in the UI and survives restarts.
+  is on and the TV still shows the client's input. Then, when
+  `input_boolean.moonlight_console_pc_sleep_on_sleep` is on, it waits two minutes and
+  presses `button.windowspc_01_sleep` if `sensor.windowspc_01_lastactive` shows no
+  input since 15 seconds after the call. A `wake` within the two minutes cancels it.
+  Input at the PC, or from another device streaming from it, keeps the PC awake; a
+  stream from another device that sees no input for two minutes does not. When the
+  PC is left awake, the logbook says why. Both options start off; they are switched
+  in the UI and survive restarts.
 
 **The webhook ID** is the only credential: anyone who can reach Home Assistant and knows
 it can run the automation, through the Home gateway (Home, Admin, WireGuard) or directly
@@ -631,13 +651,38 @@ within a few seconds. To see whether a sleeping PC answers ARP at all, from a Ma
 Admin: `sudo arp -d <PC address>; ping -c 3 <PC address>; arp -n <PC address>`
 (`(incomplete)` means it does not).
 
+**Putting the PC to sleep.** Home Assistant cannot reach the PC (Servers to Admin admits
+only the magic packet), so the PC runs [HASS.Agent](https://github.com/hass-agent/HASS.Agent),
+which connects out to the [MQTT broker](#mqtt-broker) as the user `windowspc-01` and
+offers its commands and sensors through MQTT discovery. In HASS.Agent's configuration:
+
+- *General*: device name `windowspc-01`. It is part of every topic and of the broker's
+  ACL; a different name is refused by the broker.
+- *MQTT*: broker `mqtt.thecavespace.net`, port `1883`, no TLS, user `windowspc-01`,
+  discovery prefix `homeassistant`. Add the user to the broker first (see
+  [MQTT broker](#mqtt-broker)); the password is plain text on the wire, so use one
+  that protects nothing else.
+- *Commands*: a `WinformsSleep` command named `sleep`, entity type `button`. It calls
+  `Application.SetSuspendState(Suspend)`, which suspends to S3; the plain `Sleep`
+  command runs `SetSuspendState 0,1,0`, which hibernates when hibernation is on.
+- *Sensors*: a `LastActive` sensor named `lastactive`, update interval 10 seconds,
+  with *update on resume* off (it moves the cursor after a resume, which reads as input).
+- Start HASS.Agent with Windows, for the user who signs in on the PC.
+
+Home Assistant names the entities `button.windowspc_01_sleep` and
+`sensor.windowspc_01_lastactive`; rename them to that in the UI if they differ. Both
+are unavailable while the PC sleeps. Press the button once by hand and check that the
+PC suspends and that the client (or `button.windowspc_01_wake_on_lan`) wakes it again.
+
 What is set by hand, outside this repository:
 
 | Where | Setting |
 | --- | --- |
 | Home Assistant UI | **Wake on LAN** integration for the PC, entity ID renamed to `button.windowspc_01_wake_on_lan` |
 | TV | **Turn on via Wi-Fi** under *External Devices > TV On With Mobile*; despite its name it also lets the wired port wake the TV |
-| PC | BIOS Wake-on-LAN, adapter wake (magic packet only), sleep instead of shutdown |
+| PC | BIOS Wake-on-LAN, adapter wake (magic packet only), sleep instead of shutdown; HASS.Agent as above |
+| Mosquitto | the user `windowspc-01` in the sealed password file |
+| Home Assistant UI | the two options of the package, on or off |
 | UCG-Fiber | `/data/ucg-runtime/static-neighbours` with the PC's address and MAC, and the runtime watchdog installed |
 | Client | the webhook ID and the TV's wired MAC in its private Ansible inputs |
 

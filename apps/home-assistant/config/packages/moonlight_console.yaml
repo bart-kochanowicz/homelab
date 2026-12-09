@@ -1,15 +1,19 @@
 # Moonlight console: the MoonlightOS client (Home) tells Home Assistant when it wakes
 # and when it goes to sleep. On wake, Home Assistant wakes the Sunshine PC and puts the
 # LG TV on the client's HDMI input; on sleep, it may turn the TV off, but only while the
-# TV still shows that input. The client wakes the TV itself: the magic packet must be a
-# broadcast in Home, which Home Assistant (Servers) cannot send. See the Moonlight
-# console section of docs/security-runbook.md.
+# TV still shows that input, and put the PC to sleep once nobody has used it for two
+# minutes. The client wakes the TV itself: the magic packet must be a broadcast in Home,
+# which Home Assistant (Servers) cannot send. See the Moonlight console section of
+# docs/security-runbook.md.
 
-# Off by default: turning the TV off when the client sleeps is opt-in, from the UI.
+# Off by default: both sleep actions are opt-in, from the UI.
 input_boolean:
   moonlight_console_tv_off_on_sleep:
     name: Moonlight console turns the TV off on sleep
     icon: mdi:television-off
+  moonlight_console_pc_sleep_on_sleep:
+    name: Moonlight console puts the Sunshine PC to sleep
+    icon: mdi:sleep
 
 automation moonlight_console:
   - id: moonlight_console_power
@@ -17,9 +21,11 @@ automation moonlight_console:
     description: >-
       Follows the MoonlightOS client's webhook. "wake" wakes the Sunshine PC and switches
       the LG TV to the client's HDMI input once the TV is on; "sleep" turns the TV off if
-      the option is on and the TV still shows that input.
+      that option is on and the TV still shows that input, then puts the PC to sleep if
+      that option is on and nobody used the PC in the two minutes after.
     # A newer event replaces one still running, so a sleep stops a wake that is still
-    # waiting for the TV.
+    # waiting for the TV, and a wake stops a sleep that is still waiting to put the PC
+    # to sleep.
     mode: restart
     triggers:
       # The ID is the only credential: anyone who can reach Home Assistant (through the
@@ -44,6 +50,17 @@ automation moonlight_console:
       tv: media_player.lg_c4
       tv_source: HDMI 3
       pc_wake_button: button.windowspc_01_wake_on_lan
+      # HASS.Agent on the PC (over MQTT, device name windowspc-01): its WinformsSleep
+      # command, which suspends to S3 even when hibernation is on, and its lastactive
+      # sensor, the time of the last keyboard, mouse or pad input (Sunshine's injected
+      # input counts). Both are unavailable while the PC sleeps or the agent is off.
+      pc_sleep_button: button.windowspc_01_sleep
+      pc_last_active: sensor.windowspc_01_lastactive
+      pc_sleep_delay_sec: 120
+      # Input this soon after the sleep call still counts as the client's own: its last
+      # pad presses reach the PC through the stream that is closing.
+      pc_input_grace_sec: 15
+      slept_at: "{{ now().isoformat() }}"
       event: >-
         {% set body = trigger.json | default({}) %}
         {{ body.event if body is mapping and body.event is string else '' }}
@@ -89,7 +106,7 @@ automation moonlight_console:
                         - delay: "00:00:05"
           - conditions: "{{ event == 'sleep' }}"
             sequence:
-              # Nothing for the PC: it goes to sleep by its own power plan.
+              # The TV first and at once; it goes off only while it shows the client.
               - if:
                   - condition: state
                     entity_id: input_boolean.moonlight_console_tv_off_on_sleep
@@ -97,9 +114,45 @@ automation moonlight_console:
                   - "{{ states(tv) not in ['off', 'unavailable', 'unknown'] }}"
                   - "{{ state_attr(tv, 'source') == tv_source }}"
                 then:
+                  # A TV that does not answer must not keep the PC awake.
                   - action: media_player.turn_off
                     target:
                       entity_id: "{{ tv }}"
+                    continue_on_error: true
+              # Then the PC, after the delay, so that waking the client again soon
+              # (which cancels this run) finds the PC still awake. Someone at the PC, or
+              # streaming from another device, keeps it awake: any input after the
+              # client slept does.
+              - if:
+                  - condition: state
+                    entity_id: input_boolean.moonlight_console_pc_sleep_on_sleep
+                    state: "on"
+                then:
+                  - delay:
+                      seconds: "{{ pc_sleep_delay_sec }}"
+                  # A string, since a variable does not keep a datetime: "off" when
+                  # HASS.Agent is not reporting (the PC already sleeps, or the agent
+                  # is off), "used" after input, otherwise "idle".
+                  - variables:
+                      pc_state: >-
+                        {%- set last = states(pc_last_active) | as_datetime(none) -%}
+                        {%- set grace = timedelta(seconds=pc_input_grace_sec) -%}
+                        {{ 'off' if last is none
+                           else 'used' if last > as_datetime(slept_at) + grace
+                           else 'idle' }}
+                  - if: "{{ pc_state == 'idle' }}"
+                    then:
+                      - action: button.press
+                        target:
+                          entity_id: "{{ pc_sleep_button }}"
+                    else:
+                      - action: logbook.log
+                        data:
+                          name: Moonlight console
+                          message: >-
+                            left the PC awake: {{ 'HASS.Agent is not reporting' if
+                            pc_state == 'off' else 'it was used after the client went
+                            to sleep' }}
         default:
           - action: system_log.write
             data:
