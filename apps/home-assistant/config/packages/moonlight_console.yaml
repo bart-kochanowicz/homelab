@@ -1,8 +1,8 @@
 # Moonlight console: the MoonlightOS client (Home) tells Home Assistant when it wakes
 # and when it goes to sleep. On wake, Home Assistant wakes the Sunshine PC and puts the
 # LG TV on the client's HDMI input; on sleep, it may turn the TV off, but only while the
-# TV still shows that input, and put the PC to sleep once nobody has used it for two
-# minutes. The client wakes the TV itself: the magic packet must be a broadcast in Home,
+# TV still shows that input, and put the PC to sleep 15 seconds later unless someone used
+# it in between. The client wakes the TV itself: the magic packet must be a broadcast in Home,
 # which Home Assistant (Servers) cannot send. See the Moonlight console section of
 # docs/security-runbook.md.
 
@@ -22,7 +22,7 @@ automation moonlight_console:
       Follows the MoonlightOS client's webhook. "wake" wakes the Sunshine PC and switches
       the LG TV to the client's HDMI input once the TV is on; "sleep" turns the TV off if
       that option is on and the TV still shows that input, then puts the PC to sleep if
-      that option is on and nobody used the PC in the two minutes after.
+      that option is on and nobody used the PC in the 15 seconds after.
     # A newer event replaces one still running, so a sleep stops a wake that is still
     # waiting for the TV, and a wake stops a sleep that is still waiting to put the PC
     # to sleep.
@@ -56,10 +56,13 @@ automation moonlight_console:
       # input counts). Both are unavailable while the PC sleeps or the agent is off.
       pc_sleep_button: button.windowspc_01_sleep
       pc_last_active: sensor.windowspc_01_lastactive
-      pc_sleep_delay_sec: 120
-      # Input this soon after the sleep call still counts as the client's own: its last
-      # pad presses reach the PC through the stream that is closing.
-      pc_input_grace_sec: 15
+      # Long enough for input at the PC to reach Home Assistant: the agent reports the
+      # sensor every 10 seconds.
+      pc_sleep_delay_sec: 15
+      # Input this soon after the sleep call still counts as the client's own. A Home hold
+      # during a stream ends the stream before the client sends "sleep", so its last pad
+      # presses come first; the margin covers clock and reporting skew.
+      pc_input_grace_sec: 5
       slept_at: "{{ now().isoformat() }}"
       event: >-
         {% set body = trigger.json | default({}) %}

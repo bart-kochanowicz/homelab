@@ -575,11 +575,13 @@ this contract:
   is still waiting.
 - On `sleep`, it turns the TV off only when `input_boolean.moonlight_console_tv_off_on_sleep`
   is on and the TV still shows the client's input. Then, when
-  `input_boolean.moonlight_console_pc_sleep_on_sleep` is on, it waits two minutes and
+  `input_boolean.moonlight_console_pc_sleep_on_sleep` is on, it waits 15 seconds and
   presses `button.windowspc_01_sleep` if `sensor.windowspc_01_lastactive` shows no
-  input since 15 seconds after the call. A `wake` within the two minutes cancels it.
+  input since 5 seconds after the call. A `wake` within the 15 seconds cancels it.
   Input at the PC, or from another device streaming from it, keeps the PC awake; a
-  stream from another device that sees no input for two minutes does not. When the
+  stream from another device that sees no input for those 15 seconds does not. The
+  agent reports the sensor every 10 seconds, so input in the last few seconds of the
+  wait can be missed. When the
   PC is left awake, the logbook says why. Both options start off; they are switched
   in the UI and survive restarts.
 
