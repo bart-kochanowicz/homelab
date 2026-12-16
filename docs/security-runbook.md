@@ -686,7 +686,8 @@ connects instead, from the same address, as the user `mqtt-bazzite`: broker
 `homeassistant/+/mqtt-bazzite/#` and `mqtt-bazzite/#`, so the service must use
 `mqtt-bazzite` as its discovery node ID (prefix `homeassistant`) and as the root of its
 state, availability and command topics; the broker drops anything else without an
-error. Home Assistant names its entities `button.mqtt_bazzite_sleep` and
+error. It must mark itself offline on `mqtt-bazzite/availability` (retained, with a
+last will) so that its entities go unavailable while the PC sleeps or runs Windows. Home Assistant names its entities `button.mqtt_bazzite_sleep` and
 `sensor.mqtt_bazzite_lastactive` (unique IDs `mqtt-bazzite_sleep` and
 `mqtt-bazzite_lastactive`), which the package uses; rename them to that in the UI if
 they differ. A program that inhibits suspend on Bazzite keeps the PC awake after the

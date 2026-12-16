@@ -152,8 +152,8 @@ automation moonlight_console:
                         data:
                           name: Moonlight console
                           message: >-
-                            left the PC awake: neither HASS.Agent nor the Bazzite sleep
-                            service is reporting
+                            left the PC awake: neither {{ pc_agents
+                            | map(attribute='name') | join(' nor ') }} is reporting
                     else:
                       # The same rule for each system; the one not running is "off"
                       # and is skipped, so neither agent's absence stops the other.
