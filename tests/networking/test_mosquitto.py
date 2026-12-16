@@ -129,6 +129,11 @@ class MosquittoTests(GatewayTestCase):
                 "topic readwrite homeassistant/+/windowspc-01/#",
                 "topic readwrite hass.agent/+/windowspc-01",
                 "topic readwrite hass.agent/+/windowspc-01/#",
+                "# The sleep service of Bazzite, the Sunshine PC's Linux boot: its own discovery",
+                "# topics and its state, availability and command topics under its user name.",
+                "user mqtt-bazzite",
+                "topic readwrite homeassistant/+/mqtt-bazzite/#",
+                "topic readwrite mqtt-bazzite/#",
             ],
         )
 
@@ -191,7 +196,8 @@ class MosquittoTests(GatewayTestCase):
         )
         rules = acl_rules(config["data"]["acl"])
         self.assertEqual(
-            set(rules), {"home-assistant", "front-door-camera", "windowspc-01"}
+            set(rules),
+            {"home-assistant", "front-door-camera", "windowspc-01", "mqtt-bazzite"},
         )
         camera = "front-door-camera"
         prefix = "doorview/front-door-camera"
@@ -275,6 +281,36 @@ class MosquittoTests(GatewayTestCase):
                 self.assertFalse(acl_allows(rules, pc, access, topic), topic)
         for pattern in ("#", "homeassistant/#", "hass.agent/#", "doorview/#"):
             self.assertFalse(acl_allows(rules, pc, "read", pattern), pattern)
+
+    def test_bazzite_sleep_service_uses_only_its_own_topics(self):
+        config = next(
+            item for item in self.broker_resources() if item["kind"] == "ConfigMap"
+        )
+        rules = acl_rules(config["data"]["acl"])
+        user = "mqtt-bazzite"
+        for topic in (
+            "homeassistant/button/mqtt-bazzite/sleep/config",
+            "homeassistant/sensor/mqtt-bazzite/lastactive/config",
+            "mqtt-bazzite/availability",
+            "mqtt-bazzite/sleep/set",
+            "mqtt-bazzite/lastactive/state",
+        ):
+            for access in ("read", "write"):
+                self.assertTrue(acl_allows(rules, user, access, topic), topic)
+        # Nothing of HASS.Agent on the same PC, the camera or the broker.
+        for topic in (
+            "homeassistant/button/windowspc-01/sleep/set",
+            "hass.agent/devices/windowspc-01",
+            "homeassistant/sensor/front-door-camera/battery/config",
+            "homeassistant/status",
+            "doorview/front-door-camera/live/set",
+            "mqtt-bazzite-2/sleep/set",
+            "$SYS/broker/uptime",
+        ):
+            for access in ("read", "write"):
+                self.assertFalse(acl_allows(rules, user, access, topic), topic)
+        for pattern in ("#", "homeassistant/#", "hass.agent/#", "doorview/#"):
+            self.assertFalse(acl_allows(rules, user, "read", pattern), pattern)
 
     def test_broker_vip_is_allocated_only_to_the_broker_service(self):
         service = next(

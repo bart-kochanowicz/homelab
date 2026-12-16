@@ -139,7 +139,7 @@ device may reach.
 | Allocation | MetalLB pool `mosquitto`, bound to the `mosquitto` Service in its namespace |
 | Allowed sources | Camera `10.0.50.190`, the Home Assistant worker `10.0.70.12` and the Sunshine PC `10.0.80.127` (TCP `1883` only), in the Service source ranges and the Cilium pod policy; the camera also in the router |
 | Router | Terraform rule `camera-mqtt`: only `10.0.50.190` to the VIP on TCP `1883`, with stateful replies; the PC is in Admin, which `admin-servers` already lets reach Servers |
-| Users | `home-assistant` reads and writes every topic; `front-door-camera` writes `doorview/front-door-camera/#` and its own `sensor`, `binary_sensor` and `event` discovery topics, and reads only `doorview/front-door-camera/live/set`; `windowspc-01` (HASS.Agent, see [Moonlight console](#moonlight-console)) reads and writes only `homeassistant/+/windowspc-01/#` and `hass.agent/+/windowspc-01[/#]` |
+| Users | `home-assistant` reads and writes every topic; `front-door-camera` writes `doorview/front-door-camera/#` and its own `sensor`, `binary_sensor` and `event` discovery topics, and reads only `doorview/front-door-camera/live/set`; `windowspc-01` (HASS.Agent, see [Moonlight console](#moonlight-console)) reads and writes only `homeassistant/+/windowspc-01/#` and `hass.agent/+/windowspc-01[/#]`; `mqtt-bazzite` (the sleep service of Bazzite, the same PC's Linux boot, so from the same address) reads and writes only `homeassistant/+/mqtt-bazzite/#` and `mqtt-bazzite/#` |
 
 Anonymous access is disabled. The password file is the SealedSecret
 `mosquitto-secret` (key `passwd`) in `apps/mosquitto/sealed-secret.yaml`; the pod
@@ -156,7 +156,8 @@ seal only that key:
 ```bash
 kubectl -n mosquitto get secret mosquitto-secret -o jsonpath='{.data.passwd}' | base64 -d > passwd
 mosquitto_passwd passwd <user>
-kubeseal --raw --scope strict --namespace mosquitto --name mosquitto-secret --from-file=passwd
+kubeseal --controller-namespace sealed-secrets --raw --scope strict \
+  --namespace mosquitto --name mosquitto-secret --from-file=passwd
 rm passwd
 ```
 
@@ -676,6 +677,16 @@ Home Assistant names the entities `button.windowspc_01_sleep` and
 are unavailable while the PC sleeps. Press the button once by hand and check that the
 PC suspends and that the client (or `button.windowspc_01_wake_on_lan`) wakes it again.
 
+**On Bazzite**, the same PC's Linux boot, HASS.Agent does not run; a sleep service
+connects instead, from the same address, as the user `mqtt-bazzite`: broker
+`mqtt.thecavespace.net`, port `1883`, no TLS. The broker's ACL admits only
+`homeassistant/+/mqtt-bazzite/#` and `mqtt-bazzite/#`, so the service must use
+`mqtt-bazzite` as its discovery node ID (prefix `homeassistant`) and as the root of its
+state, availability and command topics; the broker drops anything else without an
+error. Home Assistant then names its entities after `mqtt-bazzite`. The package
+still presses only `button.windowspc_01_sleep`, so while the PC runs Bazzite, the
+console's sleep leaves it awake.
+
 What is set by hand, outside this repository:
 
 | Where | Setting |
@@ -683,7 +694,7 @@ What is set by hand, outside this repository:
 | Home Assistant UI | **Wake on LAN** integration for the PC, entity ID renamed to `button.windowspc_01_wake_on_lan` |
 | TV | **Turn on via Wi-Fi** under *External Devices > TV On With Mobile*; despite its name it also lets the wired port wake the TV |
 | PC | BIOS Wake-on-LAN, adapter wake (magic packet only), sleep instead of shutdown; HASS.Agent as above |
-| Mosquitto | the user `windowspc-01` in the sealed password file |
+| Mosquitto | the users `windowspc-01` and `mqtt-bazzite` in the sealed password file |
 | Home Assistant UI | the two options of the package, on or off |
 | UCG-Fiber | `/data/ucg-runtime/static-neighbours` with the PC's address and MAC, and the runtime watchdog installed |
 | Client | the webhook ID and the TV's wired MAC in its private Ansible inputs |

@@ -45,6 +45,12 @@ data:
     topic readwrite homeassistant/+/windowspc-01/#
     topic readwrite hass.agent/+/windowspc-01
     topic readwrite hass.agent/+/windowspc-01/#
+
+    # The sleep service of Bazzite, the Sunshine PC's Linux boot: its own discovery
+    # topics and its state, availability and command topics under its user name.
+    user mqtt-bazzite
+    topic readwrite homeassistant/+/mqtt-bazzite/#
+    topic readwrite mqtt-bazzite/#
   # The front-door camera's wake-up relay (the doorview-wake container).
   doorview-wake.py: |
     """Wake-up relay for the front-door camera (open-doorview, docs/remote-wake.md).

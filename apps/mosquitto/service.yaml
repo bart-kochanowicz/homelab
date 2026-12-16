@@ -14,8 +14,9 @@ spec:
   loadBalancerClass: metallb.io/metallb
   allocateLoadBalancerNodePorts: false
   externalTrafficPolicy: Local
-  # The camera in IoT, Home Assistant, which runs on the worker's host network, and
-  # HASS.Agent on the Sunshine PC in Admin (MQTT only; see the pod policy).
+  # The camera in IoT, Home Assistant (on the worker's host network) and the Sunshine
+  # PC in Admin (MQTT only; see the pod policy). On the PC, HASS.Agent connects from
+  # Windows and the sleep service from Bazzite.
   loadBalancerSourceRanges:
     - 10.0.50.190/32
     - 10.0.70.12/32
