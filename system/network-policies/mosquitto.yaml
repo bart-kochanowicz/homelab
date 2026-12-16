@@ -28,8 +28,8 @@ spec:
               protocol: TCP
             - port: "7967"
               protocol: TCP
-    # HASS.Agent on the Sunshine PC in Admin, which Home Assistant uses to put it to
-    # sleep: MQTT only.
+    # The Sunshine PC in Admin, which Home Assistant puts to sleep through HASS.Agent on
+    # Windows or the sleep service on Bazzite: MQTT only.
     - fromCIDR:
         - 10.0.80.127/32
       toPorts:
