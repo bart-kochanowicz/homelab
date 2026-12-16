@@ -677,6 +677,16 @@ Home Assistant names the entities `button.windowspc_01_sleep` and
 are unavailable while the PC sleeps. Press the button once by hand and check that the
 PC suspends and that the client (or `button.windowspc_01_wake_on_lan`) wakes it again.
 
+**On Bazzite**, the same PC's Linux boot, HASS.Agent does not run; a sleep service
+connects instead, from the same address, as the user `mqtt-bazzite`: broker
+`mqtt.thecavespace.net`, port `1883`, no TLS. The broker's ACL admits only
+`homeassistant/+/mqtt-bazzite/#` and `mqtt-bazzite/#`, so the service must use
+`mqtt-bazzite` as its discovery node ID (prefix `homeassistant`) and as the root of its
+state, availability and command topics; the broker drops anything else without an
+error. Home Assistant then names its entities after `mqtt-bazzite`. The package
+still presses only `button.windowspc_01_sleep`, so while the PC runs Bazzite, the
+console's sleep leaves it awake.
+
 What is set by hand, outside this repository:
 
 | Where | Setting |
