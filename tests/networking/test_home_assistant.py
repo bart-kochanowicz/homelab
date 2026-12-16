@@ -1293,8 +1293,22 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         self.assertNotIn("initial", option)
         automation = self.moonlight_console()
         variables = automation["variables"]
-        self.assertEqual(variables["pc_sleep_button"], "button.windowspc_01_sleep")
-        self.assertEqual(variables["pc_last_active"], "sensor.windowspc_01_lastactive")
+        # Windows and Bazzite, which the PC boots one at a time.
+        self.assertEqual(
+            variables["pc_agents"],
+            [
+                {
+                    "name": "HASS.Agent",
+                    "sleep_button": "button.windowspc_01_sleep",
+                    "last_active": "sensor.windowspc_01_lastactive",
+                },
+                {
+                    "name": "the Bazzite sleep service",
+                    "sleep_button": "button.mqtt_bazzite_sleep",
+                    "last_active": "sensor.mqtt_bazzite_lastactive",
+                },
+            ],
+        )
         self.assertEqual(variables["pc_sleep_delay_sec"], 15)
         self.assertEqual(variables["pc_input_grace_sec"], 5)
         # The wait must outlast the grace and one 10 s report of the agent's sensor.
@@ -1318,22 +1332,34 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         )
         # The delay comes first: a wake within it restarts the automation, so the PC
         # is never put to sleep under a client that came back.
-        delay, check, decide = pc_step["then"]
+        delay, decide = pc_step["then"]
         self.assertEqual(automation["mode"], "restart")
         self.assertEqual(delay, {"delay": {"seconds": "{{ pc_sleep_delay_sec }}"}})
+        # Neither agent reporting only logs; nothing in the sleep branch stops early.
+        self.assertIn("reject('none') | list | count == 0", decide["if"])
+        self.assertNotIn("button.press", json.dumps(decide["then"]))
+        self.assertNotIn('"stop"', json.dumps(sleep))
+        (each,) = decide["else"]
+        self.assertEqual(each["repeat"]["for_each"], "{{ pc_agents }}")
+        check, press, log = each["repeat"]["sequence"]
         template = check["variables"]["pc_state"]
-        self.assertIn("states(pc_last_active) | as_datetime(none)", template)
+        self.assertIn("states(repeat.item.last_active)", template)
+        self.assertIn("as_datetime(none)", template)
         self.assertIn("as_datetime(slept_at) + grace", template)
-        self.assertEqual(decide["if"], "{{ pc_state == 'idle' }}")
+        self.assertEqual(press["if"], "{{ pc_state == 'idle' }}")
+        # A failed press of one agent does not skip the other.
         self.assertEqual(
-            decide["then"],
+            press["then"],
             [
                 {
                     "action": "button.press",
-                    "target": {"entity_id": "{{ pc_sleep_button }}"},
+                    "target": {"entity_id": "{{ repeat.item.sleep_button }}"},
+                    "continue_on_error": True,
                 }
             ],
         )
-        self.assertNotIn("button.press", json.dumps(decide["else"]))
-        # Nothing else in the package touches the PC's agent.
-        self.assertEqual(json.dumps(automation).count("pc_sleep_button }}"), 1)
+        self.assertNotIn("else", press)
+        self.assertEqual(log["if"], "{{ pc_state == 'used' }}")
+        self.assertNotIn("button.press", json.dumps(log))
+        # Nothing else in the package touches the PC's agents.
+        self.assertEqual(json.dumps(automation).count("sleep_button }}"), 1)
