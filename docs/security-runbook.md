@@ -576,12 +576,15 @@ this contract:
   is still waiting.
 - On `sleep`, it turns the TV off only when `input_boolean.moonlight_console_tv_off_on_sleep`
   is on and the TV still shows the client's input. Then, when
-  `input_boolean.moonlight_console_pc_sleep_on_sleep` is on, it waits 15 seconds and
-  presses `button.windowspc_01_sleep` if `sensor.windowspc_01_lastactive` shows no
-  input since 5 seconds after the call. A `wake` within the 15 seconds cancels it.
+  `input_boolean.moonlight_console_pc_sleep_on_sleep` is on, it waits 15 seconds and,
+  for whichever system the PC runs, presses its agent's sleep button if its last-input
+  sensor shows no input since 5 seconds after the call: `button.windowspc_01_sleep` and
+  `sensor.windowspc_01_lastactive` on Windows, `button.mqtt_bazzite_sleep` and
+  `sensor.mqtt_bazzite_lastactive` on Bazzite. The other system's agent is unavailable
+  and skipped. A `wake` within the 15 seconds cancels it.
   Input at the PC, or from another device streaming from it, keeps the PC awake; a
-  stream from another device that sees no input for those 15 seconds does not. The
-  agent reports the sensor every 10 seconds, so input in the last few seconds of the
+  stream from another device that sees no input for those 15 seconds does not. Both
+  agents report the sensor every 10 seconds, so input in the last few seconds of the
   wait can be missed. When the
   PC is left awake, the logbook says why. Both options start off; they are switched
   in the UI and survive restarts.
@@ -683,9 +686,12 @@ connects instead, from the same address, as the user `mqtt-bazzite`: broker
 `homeassistant/+/mqtt-bazzite/#` and `mqtt-bazzite/#`, so the service must use
 `mqtt-bazzite` as its discovery node ID (prefix `homeassistant`) and as the root of its
 state, availability and command topics; the broker drops anything else without an
-error. Home Assistant then names its entities after `mqtt-bazzite`. The package
-still presses only `button.windowspc_01_sleep`, so while the PC runs Bazzite, the
-console's sleep leaves it awake.
+error. It must mark itself offline on `mqtt-bazzite/availability` (retained, with a
+last will) so that its entities go unavailable while the PC sleeps or runs Windows. Home Assistant names its entities `button.mqtt_bazzite_sleep` and
+`sensor.mqtt_bazzite_lastactive` (unique IDs `mqtt-bazzite_sleep` and
+`mqtt-bazzite_lastactive`), which the package uses; rename them to that in the UI if
+they differ. A program that inhibits suspend on Bazzite keeps the PC awake after the
+press, and the entities stay available.
 
 What is set by hand, outside this repository:
 

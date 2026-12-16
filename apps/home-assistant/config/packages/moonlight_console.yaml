@@ -52,13 +52,21 @@ automation moonlight_console:
       tv: media_player.lg_c4
       tv_source: MoonlightOS
       pc_wake_button: button.windowspc_01_wake_on_lan
-      # HASS.Agent on the PC (over MQTT, device name windowspc-01): its WinformsSleep
-      # command, which suspends to S3 even when hibernation is on, and its lastactive
-      # sensor, the time of the last keyboard, mouse or pad input (Sunshine's injected
-      # input counts). Both are unavailable while the PC sleeps or the agent is off.
-      pc_sleep_button: button.windowspc_01_sleep
-      pc_last_active: sensor.windowspc_01_lastactive
-      # Long enough for input at the PC to reach Home Assistant: the agent reports the
+      # The PC boots Windows or Bazzite, one at a time, and each runs an agent over MQTT
+      # with a sleep button and a lastactive sensor, the time of the last keyboard,
+      # mouse or pad input (Sunshine's injected input counts). An agent's entities are
+      # unavailable while its system is not running, the PC sleeps or the agent is off.
+      # HASS.Agent on Windows (device name windowspc-01) sleeps through its
+      # WinformsSleep command, which suspends to S3 even when hibernation is on; the
+      # sleep service on Bazzite is the broker user mqtt-bazzite.
+      pc_agents:
+        - name: HASS.Agent
+          sleep_button: button.windowspc_01_sleep
+          last_active: sensor.windowspc_01_lastactive
+        - name: the Bazzite sleep service
+          sleep_button: button.mqtt_bazzite_sleep
+          last_active: sensor.mqtt_bazzite_lastactive
+      # Long enough for input at the PC to reach Home Assistant: both agents report the
       # sensor every 10 seconds.
       pc_sleep_delay_sec: 15
       # Input this soon after the sleep call still counts as the client's own. A Home hold
@@ -135,29 +143,49 @@ automation moonlight_console:
                 then:
                   - delay:
                       seconds: "{{ pc_sleep_delay_sec }}"
-                  # A string, since a variable does not keep a datetime: "off" when
-                  # HASS.Agent is not reporting (the PC already sleeps, or the agent
-                  # is off), "used" after input, otherwise "idle".
-                  - variables:
-                      pc_state: >-
-                        {%- set last = states(pc_last_active) | as_datetime(none) -%}
-                        {%- set grace = timedelta(seconds=pc_input_grace_sec) -%}
-                        {{ 'off' if last is none
-                           else 'used' if last > as_datetime(slept_at) + grace
-                           else 'idle' }}
-                  - if: "{{ pc_state == 'idle' }}"
+                  - if: >-
+                      {{ pc_agents | map(attribute='last_active') | map('states')
+                         | map('as_datetime', none) | reject('none') | list | count == 0 }}
                     then:
-                      - action: button.press
-                        target:
-                          entity_id: "{{ pc_sleep_button }}"
-                    else:
+                      # The PC already sleeps, or no agent runs.
                       - action: logbook.log
                         data:
                           name: Moonlight console
                           message: >-
-                            left the PC awake: {{ 'HASS.Agent is not reporting' if
-                            pc_state == 'off' else 'it was used after the client went
-                            to sleep' }}
+                            left the PC awake: neither {{ pc_agents
+                            | map(attribute='name') | join(' nor ') }} is reporting
+                    else:
+                      # The same rule for each system; the one not running is "off"
+                      # and is skipped, so neither agent's absence stops the other.
+                      - repeat:
+                          for_each: "{{ pc_agents }}"
+                          sequence:
+                            # A string, since a variable does not keep a datetime:
+                            # "off" when the agent is not reporting, "used" after
+                            # input, otherwise "idle".
+                            - variables:
+                                pc_state: >-
+                                  {%- set last = states(repeat.item.last_active)
+                                       | as_datetime(none) -%}
+                                  {%- set grace = timedelta(seconds=pc_input_grace_sec) -%}
+                                  {{ 'off' if last is none
+                                     else 'used' if last > as_datetime(slept_at) + grace
+                                     else 'idle' }}
+                            - if: "{{ pc_state == 'idle' }}"
+                              then:
+                                # A failed press must not skip the other agent.
+                                - action: button.press
+                                  target:
+                                    entity_id: "{{ repeat.item.sleep_button }}"
+                                  continue_on_error: true
+                            - if: "{{ pc_state == 'used' }}"
+                              then:
+                                - action: logbook.log
+                                  data:
+                                    name: Moonlight console
+                                    message: >-
+                                      left the PC awake: it was used after the client
+                                      went to sleep ({{ repeat.item.name }})
         default:
           - action: system_log.write
             data:
