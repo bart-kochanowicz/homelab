@@ -138,6 +138,13 @@ locals {
         source      = { zone = "apollo" }
         destination = { zone = local.dhcp_reservations["sonoff-zigbee"].network, ips = [local.dhcp_reservations["sonoff-zigbee"].ip], ports = "80" }
       }
+      admin-camera-ssh = {
+        description = "Admin SSH to the front-door camera, which listens only after a wake-up from the network."
+        protocol    = "tcp"
+        ip_version  = "IPV4"
+        source      = { zone = "apollo" }
+        destination = { zone = local.dhcp_reservations["front-door-camera"].network, ips = [local.dhcp_reservations["front-door-camera"].ip], ports = "22" }
+      }
       admin-lg-devmode = {
         description = "Admin access to LG Developer Mode SSH and Key Server."
         protocol    = "tcp"

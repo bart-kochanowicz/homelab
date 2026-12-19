@@ -200,6 +200,9 @@ run "least_privilege_access_matrix" {
           (rule.destination.zone == "stardust" && try(
             rule.destination.ips == [local.dhcp_reservations["sonoff-zigbee"].ip] &&
             rule.destination.ports == "80", false
+            )) || (rule.destination.zone == "stardust" && try(
+            rule.destination.ips == [local.dhcp_reservations["front-door-camera"].ip] &&
+            rule.destination.ports == "22", false
             )) || (rule.destination.zone == "orbit" && try(
             rule.destination.ips == [local.dhcp_reservations["lg-tv"].ip] &&
             rule.destination.ports == "9922,9991", false
@@ -213,7 +216,7 @@ run "least_privilege_access_matrix" {
       local.firewall_rules.admin-management.destination.zone == "mission-control" &&
       local.firewall_rules.admin-gateway.destination.zone == "gateway"
     )
-    error_message = "Admin may reach only the exact SONOFF console, LG Developer Mode and Moonlight client SSH ports in client networks."
+    error_message = "Admin may reach only the exact SONOFF console, camera SSH, LG Developer Mode and Moonlight client SSH ports in client networks."
   }
   assert {
     condition = alltrue([
@@ -337,7 +340,7 @@ run "ha_reaches_the_sunshine_pc_only_with_wake_on_lan" {
   }
 }
 
-run "camera_address_is_stable_with_only_the_mqtt_allowance" {
+run "camera_address_is_stable_with_only_the_mqtt_and_admin_ssh_allowances" {
   command = plan
 
   assert {
@@ -349,9 +352,9 @@ run "camera_address_is_stable_with_only_the_mqtt_allowance" {
       local.private_dns_records["front-door-camera"].address == local.dhcp_reservations["front-door-camera"].ip &&
       toset([for name, rule in local.firewall_rules : name
         if contains(try(rule.source.ips, []), "10.0.50.190") || contains(try(rule.destination.ips, []), "10.0.50.190")
-      ]) == toset(["camera-mqtt"]) &&
+      ]) == toset(["admin-camera-ssh", "camera-mqtt"]) &&
       alltrue([for name, rule in local.firewall_rules :
-        name == "camera-mqtt" || (
+        contains(["admin-camera-ssh", "camera-mqtt"], name) || (
           !contains(try(rule.source.ips, []), "10.0.50.190") &&
           !contains(try(rule.destination.ips, []), "10.0.50.190") &&
           (rule.destination.zone != "stardust" || rule.source.zone == "gateway" ||
@@ -362,7 +365,7 @@ run "camera_address_is_stable_with_only_the_mqtt_allowance" {
         )
       ])
     )
-    error_message = "The camera must retain its reserved IoT address and private DNS; the only rule that names it is the MQTT allowance, and only gateway services, related ICMP errors and exact LED/coordinator allowances may enter IoT."
+    error_message = "The camera must retain its reserved IoT address and private DNS; the only rules that name it are the MQTT allowance and the Admin SSH access, and only gateway services, related ICMP errors and exact LED/coordinator allowances may enter IoT."
   }
   assert {
     condition = (
@@ -373,6 +376,15 @@ run "camera_address_is_stable_with_only_the_mqtt_allowance" {
       local.private_dns_records.mosquitto.address == "10.0.70.202"
     )
     error_message = "The camera may reach only TCP 1883 (MQTT) and 7967 (its wake-up relay) on the Mosquitto VIP in Servers, from its reserved address."
+  }
+  assert {
+    condition = (
+      local.firewall_rules.admin-camera-ssh.protocol == "tcp" &&
+      local.firewall_rules.admin-camera-ssh.ip_version == "IPV4" &&
+      local.firewall_rules.admin-camera-ssh.source == { zone = "apollo" } &&
+      local.firewall_rules.admin-camera-ssh.destination == { zone = "stardust", ips = ["10.0.50.190"], ports = "22" }
+    )
+    error_message = "Only Admin may reach the camera, and only on TCP 22 (SSH); its web interface on port 80 stays closed."
   }
 }
 
