@@ -517,19 +517,14 @@ vulnerabilities:
       - "pkg:apk/alpine/libssl3@3.3.2-r4"
     expired_at: 2026-12-31
     statement: "The project has no release after v0.0.1. The job calls LG's API over HTTPS as non-root with a read-only root filesystem and no ServiceAccount token; its namespace has no egress policy yet. Replacement: issue #237. This CVE affects 32-bit systems only; the cluster runs amd64."
-  # ghcr.io/home-assistant/home-assistant:2026.11.3
+  # ghcr.io/home-assistant/home-assistant:2026.12.3
   - id: CVE-2026-123158
     purls:
       - "pkg:apk/alpine/openssh-client-common@10.3_p1-r1"
       - "pkg:apk/alpine/openssh-client-default@10.3_p1-r1"
       - "pkg:apk/alpine/openssh-keygen@10.3_p1-r1"
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
     statement: "Home Assistant 2026.12.3 still ships this. The UI is reachable from Home, Admin and WireGuard, and from the internet only with an enrolled client certificate. OpenSSH client tools only; the image runs no SSH server."
-  - id: CVE-2026-96760
-    purls:
-      - "pkg:pypi/authlib@1.7.2"
-    expired_at: 2026-12-31
-    statement: "Home Assistant 2026.12.3 fixes this. The UI is reachable from Home, Admin and WireGuard, and from the internet only with an enrolled client certificate. Home Assistant's login does not use Authlib."
   - id: CVE-2026-115490
     purls:
       - "pkg:apk/alpine/mbedtls3@3.6.7-r0"
