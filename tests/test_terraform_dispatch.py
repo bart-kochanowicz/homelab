@@ -14,6 +14,18 @@ WORKFLOW = (
     Path(__file__).resolve().parents[1] / ".github/workflows/terraform-dispatch.yaml"
 )
 
+STAMP = "2026-12-22T18:26:23.5155712Z "
+SAVED = STAMP + "Plan saved on Houston; apply requires approval of this exact plan.\n"
+CHANGED_LOG = (
+    STAMP + "\x1b[1mPlan:\x1b[0m 0 to add, 1 to change, 0 to destroy.\n" + SAVED
+)
+EMPTY_LOG = (
+    STAMP
+    + "\x1b[0m\x1b[1m\x1b[32mNo changes.\x1b[0m\x1b[1m "
+    + "Your infrastructure matches the configuration.\x1b[0m\n"
+    + SAVED
+)
+
 
 class TerraformRunPollingTests(unittest.TestCase):
     @classmethod
@@ -133,6 +145,12 @@ class TerraformRootDispatchTests(unittest.TestCase):
                         print({"cloudflare": 101, "unifi": 102, "crafty": 103}[inputs["terraform_root"]])
                     elif any(value.endswith("/git/ref/heads/main") for value in args):
                         print(os.environ["SOURCE_SHA"])
+                    elif any("/jobs?" in value for value in args):
+                        run = next(value for value in args if "/jobs?" in value)
+                        print(run.split("/runs/")[1].split("/")[0])
+                    elif any(value.endswith("/logs") for value in args):
+                        assert "--allow-escape-sequences" in args
+                        print(os.environ["PLAN_LOG"], end="")
                     elif any("/actions/runs/" in value for value in args):
                         print("success")
                     else:
@@ -148,6 +166,8 @@ class TerraformRootDispatchTests(unittest.TestCase):
                     VALIDATION_RUN_ID="10",
                     GITHUB_RUN_ID="20",
                     ROOT=selection,
+                    APPROVE_UNCHANGED="false",
+                    PLAN_LOG=CHANGED_LOG,
                     REQUESTS=str(requests),
                     GITHUB_OUTPUT=str(output),
                     GITHUB_STEP_SUMMARY=str(root / "summary"),
@@ -241,6 +261,10 @@ class TerraformManualDispatchTests(unittest.TestCase):
                     with Path(os.environ["REQUESTS"]).open("a") as log:
                         log.write(" ".join(args) + "\\n")
                     print(101)
+                elif any("/jobs?" in value for value in args):
+                    print(101)
+                elif any(value.endswith("/logs") for value in args):
+                    print(os.environ["PLAN_LOG"], end="")
                 elif any("/actions/runs/" in value for value in args):
                     print("success")
                 else:
@@ -256,6 +280,8 @@ class TerraformManualDispatchTests(unittest.TestCase):
                 VALIDATION_RUN_ID="",
                 GITHUB_RUN_ID="20",
                 ROOT="crafty",
+                APPROVE_UNCHANGED="false",
+                PLAN_LOG=CHANGED_LOG,
                 RUNS=json.dumps(runs),
                 REQUESTS=str(requests),
                 GITHUB_OUTPUT=str(root / "outputs"),
@@ -292,6 +318,229 @@ class TerraformManualDispatchTests(unittest.TestCase):
                 self.assertNotEqual(code, 0)
                 self.assertIn("Validate has not passed", stderr)
                 self.assertEqual(dispatched, [])
+
+
+class TerraformEmptyPlanTests(unittest.TestCase):
+    """Only a plan proven empty skips approval; any doubt still asks for it."""
+
+    def run_plan(
+        self, logs: dict[str, str | None], approve_unchanged: bool = False
+    ) -> tuple[dict[str, str], str, str]:
+        workflow = yaml.safe_load(WORKFLOW.read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            gh = root / "gh"
+            gh.write_text(
+                f"#!{sys.executable}\n"
+                + textwrap.dedent("""\
+                import json, os, subprocess, sys
+                args = sys.argv[1:]
+                logs = json.loads(os.environ["LOGS"])
+                ids = {"cloudflare": 101, "unifi": 102, "crafty": 103}
+                jq = args[args.index("--jq") + 1] if "--jq" in args else None
+                url = next(value for value in args if value.startswith("repos/"))
+                if url.endswith("/dispatches"):
+                    print(next(ids[value.split("=")[1]] for value in args
+                               if value.startswith("inputs[terraform_root]=")))
+                elif url.endswith("/git/ref/heads/main"):
+                    print(os.environ["SOURCE_SHA"])
+                elif "/jobs?" in url:
+                    run = int(url.split("/runs/")[1].split("/")[0])
+                    name = next(key for key, value in ids.items() if value == run)
+                    jobs = {"jobs": [{"id": 1, "name": "verify-source"},
+                                     {"id": run + 1000, "name": "Terraform plan / " + name}]}
+                    print(subprocess.run(["jq", "-r", jq], input=json.dumps(jobs), check=True,
+                                         capture_output=True, text=True).stdout, end="")
+                elif url.endswith("/logs"):
+                    assert "--allow-escape-sequences" in args
+                    job = int(url.split("/jobs/")[1].split("/")[0])
+                    log = logs[next(key for key, value in ids.items() if value + 1000 == job)]
+                    if log is None:
+                        sys.exit("HTTP 404")
+                    print(log, end="")
+                elif "/actions/runs/" in url:
+                    print("success")
+                else:
+                    raise SystemExit("Unexpected GitHub request")
+            """)
+            )
+            gh.chmod(0o700)
+            sleep = root / "sleep"
+            sleep.write_text("#!/bin/sh\nexit 0\n")
+            sleep.chmod(0o700)
+            env = dict(
+                os.environ,
+                PATH=str(root) + os.pathsep + os.environ["PATH"],
+                GH_TOKEN="test-only",
+                SOURCE_SHA="a" * 40,
+                VALIDATION_RUN_ID="10",
+                GITHUB_RUN_ID="20",
+                ROOT="all" if len(logs) > 1 else next(iter(logs)),
+                APPROVE_UNCHANGED=str(approve_unchanged).lower(),
+                LOGS=json.dumps(logs),
+                GITHUB_OUTPUT=str(root / "outputs"),
+                GITHUB_STEP_SUMMARY=str(root / "summary"),
+            )
+            result = subprocess.run(
+                [
+                    "bash",
+                    "-euo",
+                    "pipefail",
+                    "-c",
+                    workflow["jobs"]["plan"]["steps"][0]["run"],
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            outputs = dict(
+                line.split("=", 1)
+                for line in (root / "outputs").read_text().splitlines()
+            )
+            plans = {key: outputs[key] for key in logs if key in outputs}
+            return (
+                plans,
+                (root / "summary").read_text(),
+                result.stdout + result.stderr,
+            )
+
+    def test_only_changed_roots_ask_for_approval(self):
+        plans, summary, _ = self.run_plan(
+            {"cloudflare": EMPTY_LOG, "unifi": CHANGED_LOG, "crafty": EMPTY_LOG}
+        )
+        self.assertEqual(plans, {"unifi": "102"})
+        self.assertIn("Review these plans: **unifi**", summary)
+
+    def test_no_changes_ask_for_nothing(self):
+        plans, summary, _ = self.run_plan(
+            dict.fromkeys(("cloudflare", "unifi", "crafty"), EMPTY_LOG)
+        )
+        self.assertEqual(plans, {})
+        self.assertIn("nothing to approve", summary)
+
+    def test_uncertain_result_asks_for_approval(self):
+        for name, log in {
+            "unreadable log": None,
+            "empty log": "",
+            "truncated log": EMPTY_LOG.removesuffix(SAVED),
+            "unknown wording": STAMP + "Nothing to do.\n" + SAVED,
+            "output changes": STAMP + "Changes to Outputs:\n" + EMPTY_LOG,
+            "plan summary": EMPTY_LOG + CHANGED_LOG,
+            "phrase inside a value": STAMP
+            + '  + note = "No changes. Your infrastructure matches the configuration."\n'
+            + SAVED,
+        }.items():
+            with self.subTest(name):
+                plans, _, _ = self.run_plan({"crafty": log})
+                self.assertEqual(plans, {"crafty": "103"})
+
+    def test_manual_run_can_ask_for_an_unchanged_plan(self):
+        plans, _, _ = self.run_plan({"crafty": EMPTY_LOG}, approve_unchanged=True)
+        self.assertEqual(plans, {"crafty": "103"})
+
+    def test_private_log_is_not_printed(self):
+        for log in (EMPTY_LOG, CHANGED_LOG, STAMP + "Error\n"):
+            _, summary, printed = self.run_plan(
+                {"crafty": STAMP + "private-value\n" + log}
+            )
+            self.assertNotIn("private-value", summary + printed)
+
+    def test_apply_needs_a_plan_with_changes(self):
+        apply = yaml.safe_load(WORKFLOW.read_text())["jobs"]["apply"]
+        self.assertEqual(apply["environment"], "terraform-production")
+        self.assertEqual(
+            apply["if"].split(" || "),
+            [
+                f"needs.plan.outputs.{root}"
+                for root in ("cloudflare", "unifi", "crafty")
+            ],
+        )
+
+
+class TerraformSupersededRunTests(unittest.TestCase):
+    """New plans cancel only older runs that still wait for approval."""
+
+    def cancelled(
+        self,
+        selection: str,
+        runs: dict[int, str],
+        statuses: dict[int, str] | None = None,
+        cancel_fails: bool = False,
+    ) -> list[int]:
+        job = yaml.safe_load(WORKFLOW.read_text())["jobs"]["cancel-superseded"]
+        self.assertEqual(job["permissions"], {"actions": "write"})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            requests = root / "requests"
+            gh = root / "gh"
+            gh.write_text(
+                f"#!{sys.executable}\n"
+                + textwrap.dedent("""\
+                import json, os, subprocess, sys
+                from pathlib import Path
+                args = sys.argv[1:]
+                url = next(value for value in args if value.startswith("repos/"))
+                assert url.startswith("repos/bart-kochanowicz/homelab/")
+                if "/workflows/terraform-dispatch.yaml/runs?" in url:
+                    assert "status=waiting" in url
+                    runs = [{"id": int(key), "head_sha": value}
+                            for key, value in json.loads(os.environ["RUNS"]).items()]
+                    print(subprocess.run(["jq", "-r", args[args.index("--jq") + 1]],
+                                         input=json.dumps({"workflow_runs": runs}), check=True,
+                                         capture_output=True, text=True).stdout, end="")
+                elif url.endswith("/cancel"):
+                    assert args[args.index("--method") + 1] == "POST"
+                    with Path(os.environ["REQUESTS"]).open("a") as log:
+                        log.write(url.split("/")[-2] + "\\n")
+                    sys.exit(int(os.environ["CANCEL_STATUS"]))
+                else:
+                    print(json.loads(os.environ["STATUSES"]).get(url.split("/")[-1], "waiting"))
+            """)
+            )
+            gh.chmod(0o700)
+            result = subprocess.run(
+                ["bash", "-euo", "pipefail", "-c", job["steps"][0]["run"]],
+                env=dict(
+                    os.environ,
+                    PATH=str(root) + os.pathsep + os.environ["PATH"],
+                    GH_TOKEN="test-only",
+                    SOURCE_SHA="a" * 40,
+                    GITHUB_RUN_ID="20",
+                    ROOT=selection,
+                    RUNS=json.dumps(runs),
+                    STATUSES=json.dumps(statuses or {}),
+                    CANCEL_STATUS=str(int(cancel_fails)),
+                    REQUESTS=str(requests),
+                    GITHUB_STEP_SUMMARY=str(root / "summary"),
+                ),
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            if not requests.exists():
+                return []
+            return [int(line) for line in requests.read_text().splitlines()]
+
+    def test_full_run_cancels_every_older_waiting_run(self):
+        runs = {9: "b" * 40, 10: "a" * 40, 20: "a" * 40, 21: "a" * 40}
+        self.assertEqual(self.cancelled("all", runs), [9, 10])
+
+    def test_single_root_run_keeps_plans_of_the_same_commit(self):
+        self.assertEqual(self.cancelled("crafty", {9: "b" * 40, 10: "a" * 40}), [9])
+
+    def test_run_approved_meanwhile_is_not_cancelled(self):
+        runs = {9: "b" * 40, 10: "b" * 40}
+        self.assertEqual(self.cancelled("all", runs, {9: "in_progress"}), [10])
+
+    def test_failed_cancel_does_not_stop_the_rest(self):
+        runs = {9: "b" * 40, 10: "b" * 40}
+        self.assertEqual(self.cancelled("all", runs, cancel_fails=True), [9, 10])
+
+    def test_no_waiting_runs(self):
+        self.assertEqual(self.cancelled("all", {}), [])
 
 
 if __name__ == "__main__":
