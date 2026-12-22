@@ -14,7 +14,7 @@ labelled `houston-data`, mounted at `/srv/terraform`.
 | `restic_server` | Private TLS endpoint for encrypted application backup repositories |
 | `talos_backup` | Opt-in weekly Talos/etcd capture, encrypted read-back checks and systemd timer |
 | `github_runner` | Private runner 2.337.0 and its systemd service |
-| `semaphore_runner` | Opt-in Semaphore 2.20.23 runner for read-only Terraform plans |
+| `semaphore_runner` | Opt-in Semaphore 2.20.26 runner for read-only Terraform plans |
 
 ## Configure the host
 

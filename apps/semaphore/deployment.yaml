@@ -39,7 +39,7 @@ spec:
       # Creates the local admin account once; later password changes happen in
       # the UI or with `semaphore users change-by-login`.
       - name: admin-user
-        image: docker.io/semaphoreui/semaphore-community:v2.20.23@sha256:21bd84f80a1f6c3203d44f66a9db9f125fb722e6f43c2e9e7f77be60db784cd5
+        image: docker.io/semaphoreui/semaphore-community:v2.20.26@sha256:0198cc8192bbb68a00061828593c809a063bf30d7c9667f08b54b1dae1699873
         imagePullPolicy: IfNotPresent
         command:
         - /bin/sh
@@ -87,7 +87,7 @@ spec:
           mountPath: /tmp
       containers:
       - name: semaphore
-        image: docker.io/semaphoreui/semaphore-community:v2.20.23@sha256:21bd84f80a1f6c3203d44f66a9db9f125fb722e6f43c2e9e7f77be60db784cd5
+        image: docker.io/semaphoreui/semaphore-community:v2.20.26@sha256:0198cc8192bbb68a00061828593c809a063bf30d7c9667f08b54b1dae1699873
         imagePullPolicy: IfNotPresent
         command:
         - /sbin/tini
