@@ -12,6 +12,10 @@ on:
         type: choice
         options: [all, cloudflare, unifi, crafty]
         default: all
+      approve_unchanged:
+        description: Ask for approval even without changes (new root's state or a missed state backup)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +47,7 @@ jobs:
           SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
           VALIDATION_RUN_ID: ${{ github.event.workflow_run.id }}
           ROOT: ${{ inputs.terraform_root || 'all' }}
+          APPROVE_UNCHANGED: ${{ inputs.approve_unchanged || false }}
         run: |
           set +x
           set -euo pipefail
@@ -69,6 +74,29 @@ jobs:
                 *) printf 'Private Terraform run %s ended with %s.\n' "$1" "$result" >&2; return 1 ;;
               esac
             done
+          }
+          # Succeeds only when the complete plan log proves there is nothing to apply.
+          # Any doubt means approval. Never print the log: it is private.
+          plan_is_empty() {
+            local job log status=0
+            for _ in 1 2 3; do
+              if job=$(gh api "repos/bart-kochanowicz/homelab-automation/actions/runs/$2/jobs?per_page=100" \
+                --jq ".jobs[] | select(.name == \"Terraform plan / $1\") | .id") &&
+                [[ "$job" =~ ^[1-9][0-9]*$ ]] &&
+                log=$(gh api --allow-escape-sequences \
+                  "repos/bart-kochanowicz/homelab-automation/actions/jobs/$job/logs") &&
+                log=$(sed $'s/\x1b\\[[0-9;]*m//g; s/\r$//' <<< "$log") &&
+                grep -qE '^[0-9TZ:.-]+ Plan saved on Houston;' <<< "$log"; then
+                grep -qE '^[0-9TZ:.-]+ No changes\. Your infrastructure matches the configuration\.$' <<< "$log" || return 1
+                grep -qE '^[0-9TZ:.-]+ (Plan: |Changes to Outputs:)' <<< "$log" || status=$?
+                # 1 means no match; a grep error (2 or more) is doubt.
+                (( status == 1 ))
+                return
+              fi
+              sleep 5
+            done
+            printf 'Cannot read the %s plan result; asking for approval.\n' "$1" >&2
+            return 1
           }
           : "${GH_TOKEN:?Set AUTOMATION_DISPATCH_TOKEN}"
           if [[ -z "$SOURCE_SHA" ]]; then
@@ -105,18 +133,67 @@ jobs:
               --jq .workflow_run_id)
             [[ "$run_id" =~ ^[1-9][0-9]*$ ]]
             runs+=("$run_id")
-            printf '%s=%s\n' "$TERRAFORM_ROOT" "$run_id" >> "$GITHUB_OUTPUT"
             printf -- '- Review [%s plan](https://github.com/bart-kochanowicz/homelab-automation/actions/runs/%s).\n' \
               "$TERRAFORM_ROOT" "$run_id" >> "$GITHUB_STEP_SUMMARY"
           done
           for run_id in "${runs[@]}"; do
             wait_for_run "$run_id"
           done
-          printf '\nReview the selected plans, then use **Review deployments → Approve and deploy**.\n' >> "$GITHUB_STEP_SUMMARY"
+          # Only plans written to the outputs are offered for approval and applied.
+          changed=()
+          for index in "${!roots[@]}"; do
+            TERRAFORM_ROOT=${roots[$index]}
+            if [[ "$APPROVE_UNCHANGED" != true ]] && plan_is_empty "$TERRAFORM_ROOT" "${runs[$index]}"; then
+              printf 'The %s plan has no changes.\n' "$TERRAFORM_ROOT"
+              continue
+            fi
+            changed+=("$TERRAFORM_ROOT")
+            printf '%s=%s\n' "$TERRAFORM_ROOT" "${runs[$index]}" >> "$GITHUB_OUTPUT"
+          done
+          if (( ${#changed[@]} )); then
+            printf '\nReview these plans: **%s**. Then use **Review deployments → Approve and deploy**.\n' \
+              "${changed[*]}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '\nNo plan has changes, so there is nothing to approve.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  cancel-superseded:
+    name: Cancel superseded plans awaiting approval
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel older runs that still wait for approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          ROOT: ${{ inputs.terraform_root || 'all' }}
+        run: |
+          set -euo pipefail
+          # A single-root run keeps older plans of the same commit: they may cover other roots.
+          # Workflow concurrency is not used because it could interrupt a running apply.
+          runs=$(gh api \
+            "repos/bart-kochanowicz/homelab/actions/workflows/terraform-dispatch.yaml/runs?status=waiting&per_page=100" \
+            --jq '.workflow_runs[] | select(.id < (env.GITHUB_RUN_ID | tonumber))
+              | select(env.ROOT == "all" or .head_sha != env.SOURCE_SHA) | .id')
+          for run_id in $runs; do
+            # It may have been approved since the list was read.
+            status=$(gh api "repos/bart-kochanowicz/homelab/actions/runs/$run_id" --jq .status) || status=unknown
+            [[ "$status" == waiting ]] || continue
+            if gh api --method POST "repos/bart-kochanowicz/homelab/actions/runs/$run_id/cancel" --silent; then
+              printf -- '- Cancelled superseded run [%s](https://github.com/bart-kochanowicz/homelab/actions/runs/%s).\n' \
+                "$run_id" "$run_id" >> "$GITHUB_STEP_SUMMARY"
+            else
+              printf '::warning::Could not cancel superseded run %s.\n' "$run_id"
+            fi
+          done
 
   apply:
     name: Approve and apply saved plans
     needs: plan
+    if: needs.plan.outputs.cloudflare || needs.plan.outputs.unifi || needs.plan.outputs.crafty
     runs-on: ubuntu-latest
     environment: terraform-production
     timeout-minutes: 45
