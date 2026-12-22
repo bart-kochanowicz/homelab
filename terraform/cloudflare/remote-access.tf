@@ -9,5 +9,10 @@ module "home_assistant_remote_access" {
   hostname    = "ha-remote.thecavespace.net"
 
   # Signing requests are public; private keys stay out of the repository.
-  client_certificates = {}
+  client_certificates = {
+    iphone-bart = {
+      csr           = file("${path.module}/client-certificates/iphone-bart.csr")
+      validity_days = 1095
+    }
+  }
 }
