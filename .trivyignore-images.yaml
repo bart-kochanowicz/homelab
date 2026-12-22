@@ -524,12 +524,39 @@ vulnerabilities:
       - "pkg:apk/alpine/openssh-client-default@10.3_p1-r1"
       - "pkg:apk/alpine/openssh-keygen@10.3_p1-r1"
     expired_at: 2026-12-31
-    statement: "Home Assistant 2026.11.3 is the newest release and still ships this. The UI is private to Home, Admin and WireGuard. OpenSSH client tools only; the image runs no SSH server."
+    statement: "Home Assistant 2026.12.3 still ships this. The UI is reachable from Home, Admin and WireGuard, and from the internet only with an enrolled client certificate. OpenSSH client tools only; the image runs no SSH server."
   - id: CVE-2026-96760
     purls:
       - "pkg:pypi/authlib@1.7.2"
     expired_at: 2026-12-31
-    statement: "Home Assistant 2026.11.3 is the newest release and still ships this. The UI is private to Home, Admin and WireGuard."
+    statement: "Home Assistant 2026.12.3 fixes this. The UI is reachable from Home, Admin and WireGuard, and from the internet only with an enrolled client certificate. Home Assistant's login does not use Authlib."
+  - id: CVE-2026-115490
+    purls:
+      - "pkg:apk/alpine/mbedtls3@3.6.7-r0"
+    expired_at: 2027-01-31
+    statement: "Home Assistant 2026.12.3 still ships this. The UI is reachable from Home, Admin and WireGuard, and from the internet only with an enrolled client certificate. mbedtls is a TLS client library for ffmpeg; it serves none of the ports."
+  - id: CVE-2026-116375
+    purls:
+      - "pkg:apk/alpine/mbedtls3@3.6.7-r0"
+    expired_at: 2027-01-31
+    statement: "Home Assistant 2026.12.3 still ships this. The UI is reachable from Home, Admin and WireGuard, and from the internet only with an enrolled client certificate. mbedtls is a TLS client library for ffmpeg; it serves none of the ports."
+  - id: CVE-2026-135736
+    purls:
+      - "pkg:apk/alpine/ffmpeg-libavcodec@8.1.3-r0"
+      - "pkg:apk/alpine/ffmpeg-libavdevice@8.1.3-r0"
+      - "pkg:apk/alpine/ffmpeg-libavfilter@8.1.3-r0"
+      - "pkg:apk/alpine/ffmpeg-libavformat@8.1.3-r0"
+      - "pkg:apk/alpine/ffmpeg-libavutil@8.1.3-r0"
+      - "pkg:apk/alpine/ffmpeg-libswresample@8.1.3-r0"
+      - "pkg:apk/alpine/ffmpeg-libswscale@8.1.3-r0"
+      - "pkg:apk/alpine/ffmpeg@8.1.3-r0"
+    expired_at: 2027-01-31
+    statement: "Home Assistant 2026.12.3 still ships this. The UI is reachable from Home, Admin and WireGuard, and from the internet only with an enrolled client certificate. The flaw needs an attacker-chosen ffmpeg filter command."
+  - id: CVE-2026-58016
+    purls:
+      - "pkg:apk/alpine/glib@2.88.1-r1"
+    expired_at: 2027-01-31
+    statement: "Home Assistant 2026.12.3 still ships this. The UI is reachable from Home, Admin and WireGuard, and from the internet only with an enrolled client certificate. The flaw needs crafted D-Bus introspection data from the node."
   # ghcr.io/k8up-io/k8up:v2.16.1
   - id: CVE-2026-123158
     purls:

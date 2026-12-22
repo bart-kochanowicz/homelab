@@ -36,6 +36,8 @@ account for every line of the plan summary against that list.
    controller or Cloudflare by hand. Stop and ask the user which side is right.
 5. **Firewall and DNS.** Rules stay least-privilege (specific IPs, ports and
    protocols); no record publishes a private hostname to Cloudflare.
+   `ha-remote.thecavespace.net` is the only proxied record, and no plan removes or
+   loosens the client certificate rule while that record exists.
 6. **Sensitive values.** They show as `(sensitive value)`. A credential
    printed in clear is a bug to fix before approval.
 

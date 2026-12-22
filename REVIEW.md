@@ -8,7 +8,8 @@ each finding with `path:line`, the defect and the scenario that breaks.
 1. **Exposure.** A hostname, Service, route, firewall rule or DNS record makes
    an endpoint reachable from the internet, or widens a source range beyond
    what the workload needs. Cloudflare Tunnel routes for applications are
-   always blocking.
+   always blocking, except `ha-remote.thecavespace.net` to Home Assistant. So is
+   any path, host or method exempted from the zone's client certificate rule.
 2. **Secrets.** Plaintext credentials, a `Secret` with `data`/`stringData`,
    state, plans, `.tfvars` or Talos configs in the diff. A SealedSecret that
    drops keys, annotations or template metadata it had before.

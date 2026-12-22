@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+  namespace: cloudflared
+  labels:
+    app.kubernetes.io/name: cloudflared
+    app.kubernetes.io/part-of: homelab
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloudflared
+        app.kubernetes.io/part-of: homelab
+    spec:
+      serviceAccountName: cloudflared
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        # Routes come from terraform/modules/cloudflare/remote-access; the network policy
+        # limits what they can reach. The token is read at start only: restart the
+        # Deployment after sealing a new one.
+        - name: cloudflared
+          image: docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+          args:
+            - tunnel
+            - --no-autoupdate
+            - --edge-ip-version=4
+            - --metrics=0.0.0.0:2000
+            - run
+            - --token-file=/etc/cloudflared/token
+          ports:
+            - name: metrics
+              containerPort: 2000
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: metrics
+          # /ready fails while Cloudflare is unreachable; a restart would not help then.
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: metrics
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: token
+              mountPath: /etc/cloudflared
+              readOnly: true
+      volumes:
+        - name: token
+          secret:
+            secretName: cloudflared-token
+            defaultMode: 0440

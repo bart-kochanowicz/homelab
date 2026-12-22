@@ -2,7 +2,7 @@
 
 | Root | Resources | Garage state key |
 | --- | --- | --- |
-| [cloudflare](cloudflare/) | Private R2 state backups, Brevo DNS and client certificates | `prod/homelab/terraform.tfstate` |
+| [cloudflare](cloudflare/) | Private R2 state backups, Brevo DNS and Home Assistant's remote access | `prod/homelab/terraform.tfstate` |
 | [unifi](unifi/) | LANs, Wi-Fi, ports, DNS, firewall and VPN | `prod/unifi/terraform.tfstate` |
 | [crafty](crafty/) | Minecraft server API configuration | `prod/crafty/terraform.tfstate` |
 
@@ -44,13 +44,13 @@ Cloudflare DNS contains Brevo verification, DKIM and DMARC records for email.
 DKIM CNAMEs remain DNS-only. DMARC `p=none` collects reports without requesting
 rejection of unauthenticated messages. Private service names are managed in UniFi.
 
-Terraform declares no proxied record. Cloudflare refuses every proxied request in the
-zone unless it presents the certificate of a device enrolled in
-[remote-access.tf](cloudflare/remote-access.tf), and never caches a response.
-[The module](modules/cloudflare/remote-access/) manages the certificates, both rules
-and a tunnel without routes. Custom rules and cache rules each have one ruleset per
-zone, so Terraform owns every rule of those two kinds; a rule added in the dashboard
-shows up as drift. An IP Access **Allow** entry would bypass the check without showing
-up. The module also replaces the zone's list of mTLS hosts; destroying it leaves the host
-there, to be removed in the dashboard. The repository holds only signing requests;
-private keys stay with the owner.
+`ha-remote.thecavespace.net` is the only proxied record: it leads through a
+Cloudflare Tunnel to Home Assistant, for devices with an enrolled client
+certificate. [The module](modules/cloudflare/remote-access/) manages the tunnel,
+the certificates, the hostname's mTLS setting, the zone's custom rule and cache rule,
+the tunnel's routes and the record, which depends on the rules. Custom rules and
+cache rules each have one ruleset per zone, so Terraform owns every rule of those two
+kinds; a rule added in the dashboard shows up as drift. The module also replaces the
+zone's list of mTLS hosts; destroying it leaves the host there, to be removed in the
+dashboard. Enrolment and the emergency stop are in
+[Home Assistant remote access](../docs/security-runbook.md#home-assistant-remote-access).

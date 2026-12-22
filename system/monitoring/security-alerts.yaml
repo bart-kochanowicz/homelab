@@ -192,6 +192,16 @@ spec:
           annotations:
             summary: An ArgoCD application is unhealthy
             description: '{{ $labels.name }} has health status {{ $labels.health_status }}. Inspect its resources and events in ArgoCD.'
+        - alert: CloudflaredDisconnected
+          # Readiness follows the real connections; cloudflared's connection metric also counts
+          # attempts. absent() covers zero and missing replicas with one steady series.
+          expr: absent(kube_deployment_status_replicas_available{namespace="cloudflared",deployment="cloudflared"} > 0)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Home Assistant is unreachable from outside the home
+            description: No cloudflared replica is connected to Cloudflare. Check its pods and logs, the tunnel token and Cloudflare status. Local and VPN access do not depend on it.
         - alert: CertificateExpiringSoon
           expr: certmanager_certificate_expiration_timestamp_seconds - time() < 1209600
           for: 1h

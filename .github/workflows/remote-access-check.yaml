@@ -1,0 +1,24 @@
+name: Remote Access Check
+
+# GitHub emails the owner when a scheduled run fails.
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refuse-without-certificate:
+    if: github.repository == 'bart-kochanowicz/homelab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5e # v4
+        with:
+          persist-credentials: false
+
+      - name: Request Home Assistant without a client certificate
+        run: scripts/check-remote-access.sh ha-remote.thecavespace.net

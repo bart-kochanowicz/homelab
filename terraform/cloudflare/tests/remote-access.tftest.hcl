@@ -16,10 +16,12 @@ variables {
   cloudflare_api_token  = "test"
   cloudflare_account_id = "test"
 
-  account_id  = "test-account"
-  zone_id     = "0123456789abcdef0123456789abcdef"
-  tunnel_name = "homelab-home-assistant"
-  hostname    = "ha-remote.thecavespace.net"
+  account_id         = "test-account"
+  zone_id            = "0123456789abcdef0123456789abcdef"
+  tunnel_name        = "homelab-home-assistant"
+  hostname           = "ha-remote.thecavespace.net"
+  origin             = "https://home-assistant.home-assistant.svc.cluster.local:8123"
+  origin_server_name = "ha.thecavespace.net"
   client_certificates = {
     phone  = { csr = "-----BEGIN CERTIFICATE REQUEST-----\nphone\n-----END CERTIFICATE REQUEST-----\n", validity_days = 1095 }
     tablet = { csr = "-----BEGIN CERTIFICATE REQUEST-----\ntablet\n-----END CERTIFICATE REQUEST-----\n", validity_days = 1095 }
@@ -61,10 +63,36 @@ run "no_enrolled_device_blocks_everything" {
   }
 }
 
-run "no_edge_cache" {
+run "tunnel_routes_only_home_assistant_over_verified_tls" {
   command = plan
   module {
     source = "../modules/cloudflare/remote-access"
+  }
+  assert {
+    condition = (
+      length(cloudflare_zero_trust_tunnel_cloudflared_config.this.config.ingress) == 2 &&
+      cloudflare_zero_trust_tunnel_cloudflared_config.this.config.ingress[0].hostname == "ha-remote.thecavespace.net" &&
+      cloudflare_zero_trust_tunnel_cloudflared_config.this.config.ingress[0].service == "https://home-assistant.home-assistant.svc.cluster.local:8123" &&
+      cloudflare_zero_trust_tunnel_cloudflared_config.this.config.ingress[0].origin_request.origin_server_name == "ha.thecavespace.net" &&
+      cloudflare_zero_trust_tunnel_cloudflared_config.this.config.ingress[0].origin_request.no_tls_verify == false &&
+      cloudflare_zero_trust_tunnel_cloudflared_config.this.config.ingress[1].service == "http_status:404"
+    )
+    error_message = "The tunnel must route one hostname to Home Assistant with TLS verification and answer 404 otherwise."
+  }
+}
+
+run "one_proxied_name_and_no_edge_cache" {
+  module {
+    source = "../modules/cloudflare/remote-access"
+  }
+  assert {
+    condition = (
+      cloudflare_dns_record.this.name == "ha-remote.thecavespace.net" &&
+      cloudflare_dns_record.this.type == "CNAME" &&
+      cloudflare_dns_record.this.content == "11111111-2222-3333-4444-555555555555.cfargotunnel.com" &&
+      cloudflare_dns_record.this.proxied
+    )
+    error_message = "The remote name must be a proxied record for the tunnel."
   }
   assert {
     condition = (
@@ -133,4 +161,15 @@ run "reject_a_signing_request_shared_by_two_devices" {
     }
   }
   expect_failures = [var.client_certificates]
+}
+
+run "reject_a_plaintext_origin" {
+  command = plan
+  module {
+    source = "../modules/cloudflare/remote-access"
+  }
+  variables {
+    origin = "http://home-assistant.home-assistant.svc.cluster.local:8123"
+  }
+  expect_failures = [var.origin]
 }

@@ -19,6 +19,7 @@ resources:
   - cert-manager.yaml
   - cert-manager-ca.yaml
   - cert-manager-acme.yaml
+  - cloudflared.yaml
   - local-path-provisioner.yaml
   - monitoring-crds.yaml
   - gateway-api-crds.yaml

@@ -41,6 +41,7 @@ instead of replacing the list.
 | Service | Address |
 | --- | --- |
 | Home Assistant | `https://ha.thecavespace.net` |
+| Home Assistant, enrolled devices on the internet | `https://ha-remote.thecavespace.net` |
 | Crafty | `https://crafty-controller.thecavespace.net` |
 | ArgoCD | `https://argocd.thecavespace.net` |
 | n8n editor | `https://n8n.thecavespace.net` |
@@ -68,7 +69,7 @@ Crafty server API and Semaphore's runner path `/api/internal/runners`; the
 backend port. Prometheus can scrape ArgoCD on `8083` and Grafana on `3000`.
 
 Home Assistant uses host networking. Namespace policies do not isolate it;
-Cilium host rules allow n8n and the Home proxy to reach TCP `8123`. Those rules
+Cilium host rules allow n8n, the Home proxy and `cloudflared` to reach TCP `8123`. Those rules
 apply to every process listening on that node port. Host egress is unrestricted.
 
 ```bash
@@ -88,8 +89,8 @@ Home Assistant on the worker and the kubelet alike. Each pod with an ingress
 policy admits `host` on its probe ports only, apart from two node-local clients:
 Home Assistant on Mosquitto's MQTT port and the Talos log intake on Alloy's
 `1515` and `1516`. On the plain-HTTP APIs of Alertmanager, Prometheus, Loki,
-kube-state-metrics, Alloy and sealed-secrets-web, it admits only `GET` on the
-probe paths. TLS ports of Semaphore, Grafana, Crafty
+kube-state-metrics, Alloy, sealed-secrets-web and `cloudflared`, it admits only `GET`
+on the probe paths. TLS ports of Semaphore, Grafana, Crafty
 and the ArgoCD server admit `host` at L4 and rely on their login. n8n's port also
 serves its webhooks, which need no login, so Home Assistant can call them. Vault
 uses an exec probe and admits no node-local traffic. A new pod with an ingress
@@ -125,6 +126,119 @@ hubble observe --from-identity reserved:host --verdict DROPPED --last 50
 
 To roll back, remove `allow-localhost` from `system/cilium/values.yaml` and
 rerun `make -C system bootstrap-cilium`.
+
+### Home Assistant remote access
+
+`https://ha-remote.thecavespace.net` leads through a Cloudflare Tunnel to Home Assistant,
+so an enrolled phone needs no VPN. It is the only public application route. The way in:
+
+1. Cloudflare refuses every proxied request in the zone with `403`, unless it presents a
+   valid, unrevoked client certificate of a device enrolled in
+   [remote-access.tf](../terraform/cloudflare/remote-access.tf). An empty list refuses
+   everyone. The [module](../terraform/modules/cloudflare/remote-access/) also turns off
+   edge caching. Never add an **Allow** entry under the zone's or account's IP Access
+   rules, or a **Skip** rule: both bypass the certificate check, and neither Terraform nor
+   the scheduled check would notice an Allow entry. Look at that list when you renew a
+   certificate.
+2. `cloudflared`, in its own namespace, opens connections outwards only. Its
+   [policy](../system/network-policies/cloudflared.yaml) allows cluster DNS, Cloudflare's
+   tunnel endpoints and Home Assistant's port.
+3. Home Assistant still asks for its own login. Keep multi-factor login on for every user.
+
+Cloudflare decrypts this traffic, and its account can remove the certificate check, so keep
+two-factor login on there too. The public name is separate from `ha.thecavespace.net`
+because UniFi answers only A queries for private names and forwards AAAA and HTTPS queries
+to Cloudflare; records for the same name there would lead clients at home to the edge.
+Local and WireGuard access use the Home gateway and depend on none of this.
+
+**Enrol a device.** Each device gets its own key, made on the Mac and kept out of the
+repository. Run this in a new private directory, with a passphrase for the key and an export
+password for the `.p12` file, which the app asks for:
+
+```bash
+umask 077
+/usr/bin/openssl req -new -newkey rsa:2048 -sha256 -subj "/CN=iphone-bart" \
+  -keyout device.key -out device.csr
+```
+
+Copy only `device.csr` to `terraform/cloudflare/client-certificates/iphone-bart.csr`; it holds
+the public key and the name. Enrol the device in `remote-access.tf`:
+
+```hcl
+client_certificates = {
+  iphone-bart = {
+    csr           = file("${path.module}/client-certificates/iphone-bart.csr")
+    validity_days = 1095
+  }
+}
+```
+
+Merge and approve the `cloudflare` plan. Terraform has Cloudflare issue the certificate and
+adds it to the rule. Save the certificate from the `remote_access_certificates` output, at
+the end of the apply log, as `device.pem`, then bundle it with the key:
+
+```bash
+/usr/bin/openssl x509 -in device.pem -noout -subject -enddate
+/usr/bin/openssl pkcs12 -export -inkey device.key -in device.pem \
+  -name iphone-bart -out device.p12
+```
+
+Send `device.p12` to the phone with AirDrop. In the app, open **Settings > Companion App >
+Servers**, the server, **Connection > Client Certificate** and import it; a certificate
+installed as an iOS profile serves Safari only. Set the external URL to the remote name and the internal URL to
+`https://ha.thecavespace.net` for the home Wi-Fi, which needs the location permission.
+Run the checks below that need a certificate, then delete the directory and the file on the
+phone; a lost key is replaced by a new enrolment.
+
+**Renew.** Enrol the device again under a second name, with a new key, before the old
+certificate expires. Import the new one, then remove the old name, which revokes its
+certificate. Changing the request of an existing name revokes the old certificate first. An
+expired certificate stops remote access only.
+
+**Lost device.** Revoke its certificate in the dashboard, which takes effect without
+Terraform. A connection that is already open is not checked again, so also delete the
+device's refresh token in the Home Assistant profile of its user, under **Security**. Then
+remove the device from `remote-access.tf`.
+
+**Emergency stop.** In the Cloudflare dashboard, open the tunnel `homelab-home-assistant`,
+select **Rotate token** on the **Overview** tab, tick **Also disconnect existing replicas**
+and confirm. This closes open connections, and the connector cannot return with the old
+token. Scaling the Deployment down does not last: ArgoCD restores it. To return, seal the
+new token as below.
+
+**Remove it.** Revert the configuration, except the provider version, and wait until ArgoCD
+has removed the connector: Cloudflare may refuse to delete a tunnel in use. Then approve
+the plan that destroys the record, routes, rules, certificates and tunnel. Remove
+`ha-remote` from **Client Certificates > Hosts** in the dashboard and delete the
+`cloudflared` namespace; neither goes away by itself.
+
+**Tunnel token.** The dashboard shows it in the tunnel's **Overview**; Terraform does not read
+it, which keeps it out of the state. Whoever holds it can run a connector for this tunnel
+and receive its traffic. After a leak, use the emergency stop, because a rotation alone
+leaves connected replicas running, and delete the refresh tokens in every Home Assistant profile. To rotate,
+seal the new token with the `seal-secret` skill as key `token` of Secret
+`cloudflared-token` in namespace `cloudflared` (`system/cloudflared/sealed-secret.yaml`),
+and after the sync run
+`kubectl -n cloudflared rollout restart deployment/cloudflared`.
+
+**Order of deployment.** `cloudflared` syncs by itself; `network-policies` needs a manual
+sync, and until then the connector cannot reach Home Assistant. Approve the `cloudflare`
+plan last: it publishes the name. A changed `external_url` needs a Home Assistant restart.
+
+**Checks.** The [Remote Access Check](../.github/workflows/remote-access-check.yaml)
+workflow requests the public name without a certificate every six hours and fails on
+anything but a refusal. If it reports a missing rule, use the emergency stop first.
+`CloudflaredDisconnected` fires when no replica has been ready for 10 minutes; a replica is
+ready while it has a connection to Cloudflare.
+
+| Guarantee | Check |
+| --- | --- |
+| Refused without a certificate | From outside: `scripts/check-remote-access.sh ha-remote.thecavespace.net` |
+| Refused when not enrolled or revoked | Issue a spare certificate in the dashboard (**SSL/TLS > Client Certificates > Add Certificate**) and expect `403` from `curl --cert device.pem --key device.key https://ha-remote.thecavespace.net/`; revoke it afterwards |
+| Tunnel reaches only Home Assistant | `hubble observe --namespace cloudflared --verdict DROPPED` shows no expected traffic; `tests/networking/test_cloudflared.py` pins the allowed peers |
+| Remote clients are not local | With an enrolled certificate, send `POST /api/webhook/<id>` and the header `X-Forwarded-For: 10.0.10.5` to a test automation with a local-only webhook trigger; the answer is `200`, but the automation must not run |
+| Nothing cached at the edge | With an enrolled certificate, request the same door picture twice; `cf-cache-status` is never `HIT` |
+| Local access is independent | `https://ha.thecavespace.net` opens at home while the connector is stopped |
 
 ### MQTT broker
 
@@ -610,10 +724,12 @@ variable at start only: after sealing or rotating, sync and run
 client address and appends it to `X-Forwarded-For`; Home Assistant trusts only the pod
 network and loopback as proxies and takes the rightmost untrusted entry, so it sees the client's own
 address and a header forged by the client cannot change it. A direct connection to
-`8123` is judged by its own peer address, except from pods (n8n), which are inside
-`trusted_proxies` and could set any header. It admits any private address, so it
-blocks nothing that the gateway's source ranges do not already block; it is a second
-check, not a restriction to the client. The router rule `home-ha-https` lets Home reach
+`8123` is judged by its own peer address, except from pods (n8n and
+`cloudflared`), which are inside `trusted_proxies` and could set any header. Cloudflare adds
+the internet client's address the same way, so `local_only` is what keeps enrolled devices
+outside the home from calling the webhook; keep it on every webhook that should only work
+at home. It admits any private address, so at home it is a second check behind the
+gateway's source ranges, not a restriction to the client. The router rule `home-ha-https` lets Home reach
 the gateway VIP on TCP `443`, and the certificate is publicly trusted.
 
 **Wake-on-LAN across VLANs.** A magic packet broadcast does not leave its VLAN, and the
@@ -852,8 +968,9 @@ cmctl status certificate grafana-backend -n monitoring
 ### Cloudflare token rotation
 
 The `cert-manager/cloudflare-dns01-token` Secret needs DNS Edit and Zone Read for
-`thecavespace.net`. The token is shared with Terraform/R2; rotate all consumers
-together. Use [Sealed Secrets Web](../system/sealed-secrets-web/README.md) to
+`thecavespace.net` and nothing more. Do not share Terraform's deployment token with
+the cluster: it can turn off the certificate check for
+[remote access](#home-assistant-remote-access). Use [Sealed Secrets Web](../system/sealed-secrets-web/README.md) to
 seal the `api-token` key for Secret `cloudflare-dns01-token` in `cert-manager`,
 without a trailing newline, and save it to
 `system/cert-manager-acme/sealed-cloudflare-token.yaml`.

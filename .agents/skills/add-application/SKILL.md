@@ -31,7 +31,7 @@ the table below is the usual set.
 ## Rules
 
 - Hostnames are `<name>.thecavespace.net`, private only. Never add Cloudflare
-  DNS or a tunnel route.
+  DNS or a tunnel route; Home Assistant's `ha-remote` is the only exception.
 - Pin images by tag and digest (`image: repo:1.2.3@sha256:...`); Renovate
   updates them.
 - Run as non-root with `RuntimeDefault` seccomp, no privilege escalation,
