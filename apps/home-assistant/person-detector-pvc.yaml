@@ -1,0 +1,19 @@
+# The model of the person detector, about 57 MB. It is downloaded again when it is missing,
+# so it is not backed up.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: home-assistant-person-detector-model
+  namespace: home-assistant
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    app.kubernetes.io/name: home-assistant
+    app.kubernetes.io/part-of: homelab
+spec:
+  storageClassName: local-path-nvme
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

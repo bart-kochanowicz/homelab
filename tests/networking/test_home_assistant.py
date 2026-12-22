@@ -1,12 +1,22 @@
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
+import signal
 import subprocess
+import sys
 import tempfile
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import ModuleType
 from typing import Any
+from urllib.error import HTTPError
+
+from PIL import Image
 
 from .support import ROOT, GatewayTestCase, acl_allows, acl_rules
 
@@ -448,7 +458,16 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         # It does not write the archive: that is another automation.
         self.assertNotIn("image.snapshot", json.dumps(automation))
 
-    def test_detector_is_reached_only_on_loopback_from_an_archive_file_name(self):
+    def detector_script(self, archive: Path, url: str) -> ModuleType:
+        """The detector client, pointed at a test archive and server."""
+        path = ROOT / "apps/home-assistant/config/bin/front-door-person-detect.py"
+        # Not imported: that would leave a bytecode file in the delivered folder.
+        module = ModuleType("person_detect")
+        exec(compile(path.read_text(), path, "exec"), module.__dict__)
+        module.__dict__.update(ARCHIVE=archive, URL=url)
+        return module
+
+    def test_detector_call_accepts_only_an_archive_file_name(self):
         command = self.front_door_configuration()["shell_command"][
             "front_door_person_detect"
         ]
@@ -457,34 +476,128 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         # with the file as its one argument, with no pipe, quote or `;` that only a
         # shell would understand.
         self.assertEqual(
-            command, "sh /config/bin/front-door-person-detect.sh {{ file }}"
+            command, "python3 /config/bin/front-door-person-detect.py {{ file }}"
         )
-        script_path = (
-            ROOT / "apps/home-assistant/config/bin/front-door-person-detect.sh"
-        )
-        script = script_path.read_text()
-        # The only address is the pod's own loopback, where the sidecar listens.
-        self.assertEqual(
-            re.findall(r"https?://[^\s]+", script), ["http://127.0.0.1:8089/detect"]
-        )
-        # A path outside the archive is refused before anything is read.
-        self.assertIn("/config/media/front-door/????-??-??_??-??-??.jpg) ;;", script)
-        self.assertIn("*) exit 2 ;;", script)
+        script = ROOT / "apps/home-assistant/config/bin/front-door-person-detect.py"
+        self.assertIn('ARCHIVE = Path("/config/media/front-door")', script.read_text())
+        # Anything else is refused before it is read.
         for argument in (
             "/etc/passwd",
             "/config/media/front-door/../../etc/passwd",
             "/config/media/front-door/2026-11-23_14-05-24.jpg.sh",
+            "/config/media/front-door/2026-11-23_14-05-24.jpg\n",
             "/config/media/front-door/a/b/-11-23_14-05-24.jpg",
+            "2026-11-23_14-05-24.jpg",
             "",
         ):
             result = subprocess.run(
-                ["sh", str(script_path), argument],
+                [sys.executable, str(script), argument],
                 capture_output=True,
                 timeout=15,
                 check=False,
             )
             self.assertEqual(result.returncode, 2, argument)
             self.assertEqual(result.stdout, b"")
+
+    def test_detector_answer_lists_only_confident_people(self):
+        script = self.detector_script(Path("/archive"), "http://127.0.0.1:1/infer")
+        self.assertEqual(
+            script.archived_file("/archive/2026-11-23_14-05-24.jpg"),
+            Path("/archive/2026-11-23_14-05-24.jpg"),
+        )
+        answer = {
+            "outputs": [
+                {"name": "boxes", "data": [0.0] * 16},
+                {"name": script.SCORES, "data": [0.97, 0.93, 0.5, 0.49]},
+                {"name": script.CLASSES, "data": [1.0, 18.0, 1.0, 1.0]},
+            ]
+        }
+        # The second is a dog and the last one is below the limit.
+        self.assertEqual(
+            script.people(answer),
+            [
+                {"label": "person", "confidence": 97.0},
+                {"label": "person", "confidence": 50.0},
+            ],
+        )
+        # An answer of another shape is a failed check, not "nobody is there".
+        with self.assertRaises(KeyError):
+            script.people({"outputs": []})
+        # The pixels follow a JSON header whose length the server is told.
+        request = script.infer_request(2, 1, b"RGBRGB")
+        length = int(request.get_header("Inference-header-content-length"))
+        self.assertEqual(
+            json.loads(request.data[:length])["inputs"],
+            [{"name": "image_tensor:0", "shape": [1, 1, 2, 3], "datatype": "UINT8"}],
+        )
+        self.assertEqual(request.data[length:], b"RGBRGB")
+
+    def test_detector_prints_what_the_automation_reads(self):
+        requests: list[tuple[dict[str, Any], bytes]] = []
+        answers: list[tuple[int, bytes]] = []
+
+        class Server(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                length = int(self.headers["Inference-Header-Content-Length"])
+                requests.append((json.loads(body[:length]), body[length:]))
+                status, answer = answers.pop(0)
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(answer)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Server)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+
+        with tempfile.TemporaryDirectory(dir=ROOT / ".cache") as directory:
+            script = self.detector_script(
+                Path(directory), f"http://127.0.0.1:{server.server_port}/infer"
+            )
+            picture = Path(directory) / "2026-11-23_14-05-24.jpg"
+
+            def run(mode: str, status: int, scores: list[float]) -> str:
+                Image.new(mode, (4, 2), "white").save(picture)
+                outputs = [
+                    {"name": script.SCORES, "data": scores},
+                    {"name": script.CLASSES, "data": [1.0] * len(scores)},
+                ]
+                answers.append((status, json.dumps({"outputs": outputs}).encode()))
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    try:
+                        self.assertEqual(script.main([str(picture)]), 0)
+                    except HTTPError as error:
+                        error.close()
+                return output.getvalue()
+
+            # The automation reads `detections` and the label `person`.
+            self.assertEqual(
+                json.loads(run("RGB", 200, [0.97, 0.2])),
+                {"detections": [{"label": "person", "confidence": 97.0}]},
+            )
+            # Nobody, on an infrared picture with one channel, is still an answer.
+            self.assertEqual(json.loads(run("L", 200, [0.2])), {"detections": []})
+            for header, pixels in requests:
+                # Height before width, three channels.
+                self.assertEqual(header["inputs"][0]["shape"], [1, 2, 4, 3])
+                self.assertEqual(pixels, b"\xff" * 24)
+            # A failed check prints nothing, so it is not taken for "nobody".
+            self.assertEqual(run("RGB", 500, [0.97]), "")
+
+    def test_detector_waits_for_the_archive_file(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".cache") as directory:
+            script = self.detector_script(Path(directory), "http://127.0.0.1:1/infer")
+            picture = Path(directory) / "2026-11-23_14-05-24.jpg"
+            self.assertFalse(script.wait_for_file(picture, seconds=0.3))
+            picture.write_bytes(b"jpeg")
+            self.assertTrue(script.wait_for_file(picture, seconds=5))
+
+    def test_detector_runs_unprivileged_and_listens_only_on_loopback(self):
         configuration = self.rendered("apps-home-assistant.yaml")
         deployment = next(
             item for item in configuration if item["kind"] == "Deployment"
@@ -495,14 +608,14 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         )
         self.assertRegex(
             detector["image"],
-            r"^docker\.io/snowzach/doods2:\d+\.\d+\.\d+-amd64@sha256:[0-9a-f]{64}$",
+            r"^docker\.io/openvino/model_server:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$",
         )
         self.assertEqual(
             detector["securityContext"],
             {
                 "runAsNonRoot": True,
                 "runAsUser": 65532,
-                # Group root only to read the model file of the image (mode 640).
+                # Group root only for the model volume (root:root, mode 0770).
                 "runAsGroup": 0,
                 "allowPrivilegeEscalation": False,
                 "readOnlyRootFilesystem": True,
@@ -512,19 +625,105 @@ class HomeAssistantGatewayTests(GatewayTestCase):
         self.assertIn("limits", detector["resources"])
         # It holds no credentials and does not see /config or the archive.
         mounted = {item["name"] for item in detector["volumeMounts"]}
-        self.assertEqual(mounted, {"person-detector-config", "person-detector-tmp"})
-        self.assertNotIn("envFrom", detector)
-        # The configuration binds the loopback, the port the command calls.
-        config = next(
-            item
-            for item in configuration
-            if item["kind"] == "ConfigMap"
-            and item["metadata"]["name"] == "person-detector-config"
-        )
-        doods = self.yaml_json(config["data"]["doods.yaml"])
         self.assertEqual(
-            doods["server"], {"host": "127.0.0.1", "port": 8089, "metrics": False}
+            mounted,
+            {"person-detector-config", "person-detector-model", "person-detector-tmp"},
         )
+        self.assertNotIn("envFrom", detector)
+        model = next(
+            item for item in pod["volumes"] if item["name"] == "person-detector-model"
+        )
+        self.assertEqual(
+            model["persistentVolumeClaim"]["claimName"],
+            "home-assistant-person-detector-model",
+        )
+        self.assertEqual(detector["command"], ["bash", "/etc/person-detector/start.sh"])
+        # The pod is on the host network: one API, on the loopback, at the address the
+        # script calls. `--port` would also start gRPC on every address.
+        start = self.config_map("person-detector-config")["data"]["start.sh"]
+        options = re.findall(r"^    (--\S+) (.+?)(?: \\)?$", start, re.M)
+        server = {name: value for name, value in options if "address" in name}
+        self.assertEqual(server, {"--rest_bind_address": "127.0.0.1"})
+        self.assertIn(("--rest_port", "8089"), options)
+        self.assertNotIn("--port", dict(options))
+        script = self.config_map("home-assistant-bin")["data"][
+            "front-door-person-detect.py"
+        ]
+        self.assertEqual(
+            re.findall(r"https?://[^\s\"]+", script),
+            ["http://127.0.0.1:8089/v2/models/person/infer"],
+        )
+
+    def run_detector_start(
+        self, root: Path, archive: Path, sha256: str
+    ) -> tuple[str, subprocess.Popen[str]]:
+        """Runs the start script with local paths, archive and a server that only reports."""
+        start = (ROOT / "apps/home-assistant/person-detector/start.sh").read_text()
+        for old, new in (
+            (r"^url=.*$", f"url=file://{archive}"),
+            (r"^sha256=.*$", f"sha256={sha256}"),
+            (r"--proto '=https'", "--proto '=file'"),
+            (r"^exec /ovms/bin/ovms", "exec echo serving"),
+            (r"/models/", f"{root}/models/"),
+        ):
+            start, count = re.subn(old, lambda _, new=new: new, start, flags=re.M)
+            self.assertGreater(count, 0, old)
+        script = root / "start.sh"
+        script.write_text(start)
+        process = subprocess.Popen(
+            ["bash", str(script)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
+        try:
+            output, _ = process.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            output, _ = process.communicate()
+            return output, process
+        return output, process
+
+    def test_detector_serves_only_a_verified_model_and_survives_a_failed_download(self):
+        name = "faster_rcnn_inception_v2_coco_2018_01_28"
+        with tempfile.TemporaryDirectory(dir=ROOT / ".cache") as directory:
+            root = Path(directory)
+            (root / "models").mkdir()
+            source = root / name
+            source.mkdir()
+            (source / "frozen_inference_graph.pb").write_bytes(b"model")
+            archive = root / "model.tar.gz"
+            subprocess.run(
+                ["tar", "-czf", str(archive), "-C", str(root), name], check=True
+            )
+            good = hashlib.sha256(b"model").hexdigest()
+            model = root / "models/person/1/frozen_inference_graph.pb"
+
+            # A wrong checksum or no network: it keeps running and serves nothing.
+            for source_archive, digest in (
+                (archive, "0" * 64),
+                (root / "missing.tar.gz", good),
+            ):
+                output, process = self.run_detector_start(root, source_archive, digest)
+                self.assertEqual(process.returncode, -signal.SIGKILL, output)
+                self.assertIn("trying again in a minute", output)
+                self.assertNotIn("serving", output)
+                self.assertFalse(model.exists())
+
+            output, process = self.run_detector_start(root, archive, good)
+            self.assertEqual(process.returncode, 0, output)
+            self.assertIn("serving", output)
+            self.assertEqual(model.read_bytes(), b"model")
+
+            # Present and intact: no download. Damaged: replaced.
+            output, _ = self.run_detector_start(root, root / "missing.tar.gz", good)
+            self.assertNotIn("Downloading", output)
+            self.assertIn("serving", output)
+            model.write_bytes(b"damaged")
+            output, _ = self.run_detector_start(root, archive, good)
+            self.assertIn("Downloading", output)
+            self.assertEqual(model.read_bytes(), b"model")
 
     def test_snapshots_are_archived_in_an_authenticated_media_directory(self):
         configuration = self.front_door_configuration()
@@ -1150,7 +1349,12 @@ class HomeAssistantGatewayTests(GatewayTestCase):
     def test_config_directory_mirrors_config_and_every_file_is_delivered(self):
         directory = ROOT / "apps/home-assistant"
         kustomization = self.yaml_json((directory / "kustomization.yaml").read_text())
-        generators = kustomization["configMapGenerator"]
+        # The start script of the person detector is for another container.
+        generators = [
+            item
+            for item in kustomization["configMapGenerator"]
+            if item["name"] != "person-detector-config"
+        ]
         listed = {file for item in generators for file in item["files"]}
         on_disk = {
             str(path.relative_to(directory))

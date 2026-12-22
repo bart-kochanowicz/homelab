@@ -331,24 +331,28 @@ be saved again under its own, equally recent, name; two motions sharing one pict
 rewrite one file.
 
 **Person detection.** The `person-detector` container in the Home Assistant pod
-(DOODS2, no network access needed) finds people in the archived snapshot with two
-detectors: `fast` (SSD MobileNet, about 15 ms) answers first and a person it reports at
-60 % or more is the answer; everything else goes to `person` (Faster R-CNN, about 1 s),
-which is more accurate on the wide lens and at night. The pod is on the host network, so
-the detector listens on `127.0.0.1:8089` only. Home Assistant runs a templated shell
-command without a shell, so `front_door_person_detect` only starts
-`/config/bin/front-door-person-detect.sh` (the `home-assistant-bin` ConfigMap) with the
-file as its argument; the script accepts only an archive file name, waits for the file in
-tenths of a second until its size is stable, and prints the detector's JSON. In the same
-way `front_door_snapshot_set_aside` starts `/config/bin/front-door-no-person.sh`, which
-accepts only an archive file name and moves that file into
-`/config/media/front-door/no-person/`. The automation names the file once, before the
-check, so a picture that arrives during the check is never the one moved. The container
-runs as user 65532 with group root (the image ships the SSD model readable by group root
-only), a read-only root filesystem, no capabilities, no secrets and no mount of `/config`;
-its configuration is the `person-detector-config` ConfigMap, which has no content hash:
-restart the pod after a change. It uses about 0.4 GB at rest. The first call to Faster
-R-CNN after a restart takes a few seconds.
+(OpenVINO Model Server with the TensorFlow model Faster R-CNN Inception v2, trained on
+COCO) finds people in the archived snapshot; a person it reports at 50 % or more counts.
+The pod is on the host network, so the detector listens on `127.0.0.1:8089`, which every
+host-network process on the node can reach without a login. Home Assistant runs a
+templated shell command without a shell, so `front_door_person_detect` only starts
+`/config/bin/front-door-person-detect.py` (the `home-assistant-bin` ConfigMap) with the
+file as its argument; the script accepts only an archive file name, waits in tenths of a
+second until the file's size is stable, decodes the picture, sends its pixels and prints
+the people found as JSON. In the same way `front_door_snapshot_set_aside` starts
+`/config/bin/front-door-no-person.sh`, which accepts only an archive file name and moves
+that file into `/config/media/front-door/no-person/`. The automation names the file once,
+before the check, so a picture that arrives during the check is never the one moved. The
+container runs as user 65532 with group root (the provisioner creates its volume for
+`root:root`, mode `0770`), a read-only root filesystem, no capabilities, no secrets and no
+mount of `/config`. It uses about 0.7 GB and answers in about a second.
+
+The model is on the `home-assistant-person-detector-model` claim. The container's start
+script (`apps/home-assistant/person-detector/start.sh`) checks its SHA-256 on every
+start and downloads the 149 MB TensorFlow archive only when the file is missing or damaged, so a
+restart needs no internet access. While the download fails, the container keeps running
+and tries again every minute; the automation reports that the check did not answer, and
+`kubectl -n home-assistant logs deploy/home-assistant -c person-detector` shows why.
 
 `front_door_person_detection` is the only door notification. A person turns
 `binary_sensor.front_door_person` on for a minute and sends "Person at the front door"
@@ -363,7 +367,7 @@ unavailable most of the time. `sensor.front_door_camera_battery_last_known` (a
 trigger-based template sensor) keeps the last battery reading, and the low-battery alert
 watches it (below 20 % for ten minutes, once per crossing).
 
-The first start pulls a 1.3 GB image, during which the pod stays pending; a detector
+The first start pulls a 0.5 GB image, during which the pod stays pending; a detector
 container that keeps crashing makes the pod not ready, so look at
 `kubectl -n home-assistant get pods` first when Home Assistant is unreachable after a
 change here.
@@ -1026,10 +1030,11 @@ NVMe `/var` filesystem. PVC sizes do not enforce filesystem quotas; claims
 bind when their first consumer is scheduled. The default class applies only
 to claims without an explicit storage class; existing claims keep their disks.
 
-Home Assistant uses `home-assistant-data-nvme` (32Gi); n8n uses `n8n-data-nvme`
+Home Assistant uses `home-assistant-data-nvme` (32Gi) and, for the person detector's
+downloadable model, `home-assistant-person-detector-model` (1Gi, not backed up); n8n uses `n8n-data-nvme`
 (20Gi); Semaphore uses `semaphore-data-nvme` (5Gi); Grafana uses
-`grafana-data-nvme` (10Gi). These claims use NVMe, and their
-backups are stored on Houston.
+`grafana-data-nvme` (10Gi). These claims use NVMe, and the backups of the data claims
+are stored on Houston.
 
 Home Assistant's `configuration.yaml` and its content packages are managed in Git
 ([Home Assistant content](#home-assistant-content)). Integrations, accounts

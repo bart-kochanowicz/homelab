@@ -131,11 +131,11 @@ shell_command:
     -mmin +$((no_person_days * 1440)) -delete
 
   # Sends an archived snapshot to the person detector that runs beside Home Assistant (the person-detector
-  # container in the same pod, loopback only) and prints its JSON. Home Assistant runs a command that has a
-  # template without a shell (no pipe, no quotes, no `case`), so it only starts the script, which accepts nothing
-  # but an archive file name, waits for the file and answers with the detector's own JSON; a failure is a non-zero
-  # return code or an answer without `detections`.
-  front_door_person_detect: sh /config/bin/front-door-person-detect.sh {{ file }}
+  # container in the same pod, loopback only) and prints the people found as JSON. Home Assistant runs a command
+  # that has a template without a shell (no pipe, no quotes, no `case`), so it only starts the script, which
+  # accepts nothing but an archive file name and waits for the file; a failure is a non-zero return code and no
+  # `detections`.
+  front_door_person_detect: python3 /config/bin/front-door-person-detect.py {{ file }}
 
   # Moves an archived snapshot in which the check found nobody into the archive's no-person
   # folder, out of the events panel; the same kind of script, which accepts nothing but an
