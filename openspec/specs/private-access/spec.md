@@ -1,23 +1,30 @@
 # private-access Specification
 
 ## Purpose
-Every homelab endpoint stays on private networks. Clients reach applications
+Homelab endpoints stay on private networks. Clients reach applications
 only through UniFi private DNS and the Envoy private gateways, from the VLANs
-and VPN that each gateway allows.
+and VPN that each gateway allows. Home Assistant's remote hostname is the only
+exception, under the `home-assistant-remote-access` capability.
 
 ## Requirements
 ### Requirement: No public exposure
 Application endpoints SHALL have no public DNS record, Cloudflare Tunnel route
-or WAN port forward.
+or WAN port forward. The only exception is Home Assistant's remote hostname,
+`ha-remote.thecavespace.net`, under the `home-assistant-remote-access`
+capability.
 
 #### Scenario: Public request
-- **WHEN** a client on the internet resolves or connects to an application hostname
+- **WHEN** a client on the internet resolves or connects to an application hostname other than the Home Assistant remote hostname
 - **THEN** no public record or forwarded port leads to the cluster
 
 #### Scenario: New application
 - **WHEN** a change adds an application hostname
 - **THEN** the hostname is a UniFi private DNS record under `thecavespace.net`
 - **AND** Cloudflare DNS gains no record for it
+
+#### Scenario: Private Home Assistant hostname
+- **WHEN** a client on the internet resolves `ha.thecavespace.net`
+- **THEN** Cloudflare DNS returns no record for it
 
 ### Requirement: Gateway source restrictions
 The Home gateway SHALL accept clients from the Home, Admin and WireGuard

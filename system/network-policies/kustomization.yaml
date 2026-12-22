@@ -4,6 +4,7 @@ resources:
   - talos-backup.yaml
   - application-policies.yaml
   - argocd-server.yaml
+  - cloudflared.yaml
   - argocd.yaml
   - grafana.yaml
   - monitoring.yaml

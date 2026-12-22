@@ -18,6 +18,7 @@ paths = [
   '''^apps/webos-dev-mode/sealed-secret\.yaml$''',
   # Full-history scans include this removed manifest's ciphertext.
   '''^system/cloudflared/sealed-cloudflared-token\.yaml$''',
+  '''^system/cloudflared/sealed-secret\.yaml$''',
   '''^system/cert-manager-ca/sealed-root-ca\.yaml$''',
   '''^system/cert-manager-acme/sealed-cloudflare-token\.yaml$''',
   # Historical ciphertext for a repository credential that was never registered.

@@ -10,7 +10,7 @@ Plans live in an OpenSpec change folder on their branch or in the ignored
 - `apps/`: Kubernetes applications registered through the ArgoCD ApplicationSet.
 - `system/`: platform manifests, Helm charts, and local ArgoCD bootstrap.
 - `talos/patches/`: Talos CNI configuration; generated machine configs are ignored.
-- `terraform/cloudflare/`: Cloudflare R2, DNS and client certificates; `terraform/unifi/`: UniFi LAN configuration.
+- `terraform/cloudflare/`: Cloudflare R2, DNS and remote access; `terraform/unifi/`: UniFi LAN configuration.
 - `terraform/modules/`: reusable Terraform modules; shared backend settings and
   operational guides live directly in `terraform/`.
 - `infra/ansible/`: Houston's Garage backend, Terraform CLI, and private runner.
@@ -70,7 +70,10 @@ Bare `make` runs bootstrap too.
 
 ## Constraints
 
-- Application endpoints are private. Do not publish them through Cloudflare Tunnel.
+- Application endpoints are private. The only Cloudflare Tunnel route is
+  `ha-remote.thecavespace.net` to Home Assistant, behind the zone-wide client
+  certificate rule. Do not add routes, or anything that skips that rule, including
+  Cloudflare IP Access Allow entries.
 - Cilium is bootstrap-managed; network policies require manual ArgoCD sync.
 - `argocd-bootstrap` syncs `system/argocd/` from `main` automatically with
   pruning. Removing an Application's manifest deletes that Application; with

@@ -47,6 +47,15 @@ spec:
         - ports:
             - port: "8123"
               protocol: TCP
+    # The tunnel connector forwards enrolled remote devices to Home Assistant.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cloudflared
+            k8s:app.kubernetes.io/name: cloudflared
+      toPorts:
+        - ports:
+            - port: "8123"
+              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: private-home

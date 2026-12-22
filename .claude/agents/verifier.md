@@ -14,7 +14,7 @@ Terraform state or Houston are out of scope.
 
    | Paths | Command |
    | --- | --- |
-   | `terraform/` | `make validate-format`; `make validate-terraform-tests` for `terraform/unifi/` |
+   | `terraform/` | `make validate-format`; `make validate-terraform-tests` for `terraform/unifi/` and `terraform/cloudflare/` |
    | `apps/`, `system/` | `make validate-kubernetes`, then `make validate-workflows` |
    | `system/monitoring/`, `system/logging/` | `make validate-monitoring` |
    | `tests/`, `.claude/hooks/` | `make validate-python`, then the module: `uv run --locked python -m unittest tests.<package>.<module> -v` |

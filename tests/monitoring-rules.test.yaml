@@ -3,6 +3,42 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
+  - name: The tunnel alert fires when no replica is ready
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="cloudflared",deployment="cloudflared"}'
+        values: '2+0x10 1+0x9 0+0x20'
+      - series: 'kube_deployment_status_replicas_available{namespace="other",deployment="cloudflared"}'
+        values: '1+0x40'
+    alert_rule_test:
+      # One connected replica is enough.
+      - eval_time: 20m
+        alertname: CloudflaredDisconnected
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: CloudflaredDisconnected
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: CloudflaredDisconnected
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: &tunnel_annotations
+              summary: Home Assistant is unreachable from outside the home
+              description: No cloudflared replica is connected to Cloudflare. Check its pods and logs, the tunnel token and Cloudflare status. Local and VPN access do not depend on it.
+
+  - name: The tunnel alert fires when the Deployment is missing
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: CloudflaredDisconnected
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: CloudflaredDisconnected
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: *tunnel_annotations
+
   - name: webOS alerts on failed Jobs and a stale renewal
     interval: 1m
     input_series:

@@ -14,6 +14,7 @@ API_PORTS = {
     ("monitoring", "kube-state-metrics", 8080),
     ("crafty-controller", "alloy", 12345),
     ("sealed-secrets", "sealed-secrets-web", 8080),
+    ("cloudflared", "cloudflared", 2000),
 }
 REGEX_SYNTAX = set(".*+?[](){}|^$\\")
 # Node-local clients other than the kubelet: Home Assistant publishes to the

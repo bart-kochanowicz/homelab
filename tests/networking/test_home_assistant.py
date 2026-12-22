@@ -224,6 +224,21 @@ class HomeAssistantGatewayTests(GatewayTestCase):
                 configuration[key] = value
         return configuration
 
+    def test_urls_and_trusted_proxies_fit_local_and_remote_access(self):
+        configuration = self.main_configuration()
+        homeassistant = configuration["homeassistant"]
+        self.assertEqual(homeassistant["internal_url"], "https://ha.thecavespace.net")
+        self.assertEqual(
+            homeassistant["external_url"], "https://ha-remote.thecavespace.net"
+        )
+        # Only pods and the host itself may name the client in X-Forwarded-For. A wider
+        # list would let internet clients pass as local ones.
+        self.assertIs(configuration["http"]["use_x_forwarded_for"], True)
+        self.assertEqual(
+            configuration["http"]["trusted_proxies"],
+            ["10.244.0.0/16", "127.0.0.1", "::1"],
+        )
+
     def test_camera_snapshot_is_a_raw_jpeg_mqtt_image_on_a_topic_the_camera_may_write(
         self,
     ):

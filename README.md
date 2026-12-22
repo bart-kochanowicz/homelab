@@ -1,8 +1,9 @@
 # Homelab
 
 Home Assistant, n8n, Minecraft through Crafty Controller and an MQTT broker for the
-front-door camera, running on a two-node Talos Kubernetes cluster. All application
-endpoints are private.
+front-door camera, running on a two-node Talos Kubernetes cluster. Application endpoints
+are private; only Home Assistant can also be reached from the internet, by devices with an
+[enrolled client certificate](docs/security-runbook.md#home-assistant-remote-access).
 
 ArgoCD deploys Kubernetes applications and platform services. Cilium handles
 networking and firewall policies; Envoy Gateway and MetalLB provide private HTTPS

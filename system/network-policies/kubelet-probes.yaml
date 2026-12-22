@@ -346,6 +346,30 @@ spec:
             - port: "17472"
               protocol: TCP
 ---
+# The metrics port also serves pprof and the tunnel configuration without authentication.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kubelet-probes-cloudflared
+  namespace: cloudflared
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "2000"
+              protocol: TCP
+          rules:
+            http:
+              - method: GET
+                path: "/ready"
+              - method: GET
+                path: "/healthcheck"
+---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

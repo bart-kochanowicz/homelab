@@ -12,7 +12,9 @@ data:
 
     homeassistant:
       internal_url: https://ha.thecavespace.net
-      external_url: https://ha.thecavespace.net
+      # Enrolled devices outside the home, through the Cloudflare Tunnel. It is a separate
+      # name because UniFi forwards AAAA and HTTPS queries for private names to Cloudflare.
+      external_url: https://ha-remote.thecavespace.net
       # Motion snapshots are browsed under Media, which requires a login; never place
       # them in /config/www, whose /local URL is served without authentication. The
       # directory must exist at startup (the init container creates it); setting

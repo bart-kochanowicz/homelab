@@ -18,6 +18,7 @@ KUSTOMIZE_DIRS := \
 	system/argocd \
 	system/cert-manager-acme \
 	system/cert-manager-ca \
+	system/cloudflared \
 	system/gateway-api-crds \
 	system/gateways \
 	system/local-path-provisioner \

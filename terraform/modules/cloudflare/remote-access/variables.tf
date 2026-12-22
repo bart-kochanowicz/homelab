@@ -14,6 +14,21 @@ variable "hostname" {
   type        = string
 }
 
+variable "origin" {
+  description = "HTTPS URL of the application inside the cluster"
+  type        = string
+
+  validation {
+    condition     = startswith(var.origin, "https://")
+    error_message = "The tunnel must reach the application over TLS."
+  }
+}
+
+variable "origin_server_name" {
+  description = "Name the application's certificate must be valid for"
+  type        = string
+}
+
 variable "tunnel_name" {
   description = "Name of the tunnel in the Cloudflare dashboard"
   type        = string
