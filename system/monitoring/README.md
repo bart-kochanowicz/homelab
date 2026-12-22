@@ -29,13 +29,14 @@ talosctl -n 10.0.70.12 patch machineconfig \
 kubectl --context homelab-prod get nodes -L homelab.thecavespace.net/name
 ```
 
-Kube-state-metrics exports only this allowed node label. Recording rules
-`homelab:node_info` and `homelab:node_exporter_info` map Kubernetes nodes and
-node-exporter instances to `node_name`. The Homelab Resources dashboard and custom
-node alert descriptions use these aliases, falling back to the original names
-when metadata is missing. Chart-provided dashboards and alerts keep their
-upstream formatting. Kubernetes names remain stable for PV affinity and MetalLB.
-Historical samples from before the recording rules retain their original names.
+Kube-state-metrics exports only this allowed node label. It cannot read Secrets, so
+`kube_secret_*` metrics do not exist. Recording rules `homelab:node_info` and
+`homelab:node_exporter_info` map Kubernetes nodes and node-exporter instances to
+`node_name`. The Homelab Resources dashboard and custom node alert descriptions use
+these aliases, falling back to the original names when metadata is missing.
+Chart-provided dashboards and alerts keep their upstream formatting. Kubernetes
+names remain stable for PV affinity and MetalLB. Historical samples from before the
+recording rules retain their original names.
 
 ## Metrics retention
 
