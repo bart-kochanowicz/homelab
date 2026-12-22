@@ -49,13 +49,16 @@ grafana:
     image:
       repository: kiwigrid/k8s-sidecar
       tag: 2.18.0@sha256:50fd64ea92f7b1091c221f5185db7566ef27e39e63277ff14cec5c1bed3b41c9
+    # The chart's cluster role covers what the sidecars watch: keep Secrets out of it.
     dashboards:
+      resource: configmap
       folderAnnotation: grafana_folder
       provider:
         foldersFromFilesStructure: true
         allowUiUpdates: false
       reloadURL: https://grafana-backend.thecavespace.net:3000/api/admin/provisioning/dashboards/reload
     datasources:
+      resource: configmap
       reloadURL: https://grafana-backend.thecavespace.net:3000/api/admin/provisioning/datasources/reload
   serviceMonitor:
     labels:

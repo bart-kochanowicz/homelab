@@ -233,6 +233,40 @@ class GrafanaGatewayTests(GatewayTestCase):
             self.assertFalse({"REQ_URL", "REQ_USERNAME", "REQ_PASSWORD"} & set(env))
             self.assertNotEqual(env.get("REQ_SKIP_TLS_VERIFY", "false").lower(), "true")
 
+    def test_grafana_cannot_read_secrets(self):
+        resources = self.rendered("system-monitoring.yaml")
+        deployment = next(
+            item
+            for item in resources
+            if item["kind"] == "Deployment"
+            and item["metadata"]["name"] == "kube-prometheus-stack-grafana"
+        )
+        pod = deployment["spec"]["template"]["spec"]
+        bound = {
+            (item["roleRef"]["kind"], item["roleRef"]["name"])
+            for item in resources
+            if item["kind"] in ("ClusterRoleBinding", "RoleBinding")
+            and any(
+                subject["kind"] == "ServiceAccount"
+                and subject["name"] == pod["serviceAccountName"]
+                for subject in item["subjects"]
+            )
+        }
+        self.assertTrue(bound)
+        roles = [
+            item
+            for item in resources
+            if (item["kind"], item["metadata"]["name"]) in bound
+        ]
+        self.assertEqual(len(roles), len(bound))
+        for role in roles:
+            for rule in role["rules"]:
+                self.assertFalse({"secrets", "*"} & set(rule["resources"]))
+        for name in ("grafana-sc-dashboard", "grafana-sc-datasources"):
+            container = next(item for item in pod["containers"] if item["name"] == name)
+            env = {item["name"]: item.get("value") for item in container["env"]}
+            self.assertEqual(env["RESOURCE"], "configmap")
+
     def test_grafana_ingress_preserves_scraping_and_excludes_other_clients(self):
         policies = self.rendered("system-network-policies.yaml")
         grafana = next(

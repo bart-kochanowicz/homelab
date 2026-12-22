@@ -10,6 +10,11 @@ Edit these files and merge through GitOps. Provisioned dashboards are read-only;
 export a UI copy as JSON to bring changes back into the repository. Chart-provided
 Kubernetes dashboards remain available alongside them.
 
+Grafana cannot read Secrets through the Kubernetes API, so its sidecars load
+dashboards and data sources only from labelled ConfigMaps. Pass a data source's
+credentials to Grafana as an environment variable or a mounted Secret and
+reference them from the ConfigMap.
+
 ## Node names
 
 Talos patches `node-control-plane.yaml` and `node-worker.yaml` persist the
