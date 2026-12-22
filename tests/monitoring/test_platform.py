@@ -86,6 +86,43 @@ class MonitoringPlatformTests(MonitoringTestCase):
             (certificate["secretName"], "ca.crt"),
         )
 
+    def test_kube_state_metrics_cannot_read_secrets(self):
+        name = "kube-prometheus-stack-kube-state-metrics"
+        deployment = next(
+            item
+            for item in self.resources
+            if item["kind"] == "Deployment" and item["metadata"]["name"] == name
+        )
+        pod = deployment["spec"]["template"]["spec"]
+        bound = {
+            (item["roleRef"]["kind"], item["roleRef"]["name"])
+            for item in self.resources
+            if item["kind"] in ("ClusterRoleBinding", "RoleBinding")
+            and any(
+                subject["kind"] == "ServiceAccount"
+                and subject["name"] == pod["serviceAccountName"]
+                for subject in item["subjects"]
+            )
+        }
+        self.assertTrue(bound)
+        roles = [
+            item
+            for item in self.resources
+            if (item["kind"], item["metadata"]["name"]) in bound
+        ]
+        self.assertEqual(len(roles), len(bound))
+        for role in roles:
+            for rule in role["rules"]:
+                self.assertFalse({"secrets", "*"} & set(rule["resources"]))
+        # A collector without its permission would log errors on every retry.
+        collectors = next(
+            argument.removeprefix("--resources=").split(",")
+            for argument in pod["containers"][0]["args"]
+            if argument.startswith("--resources=")
+        )
+        self.assertIn("pods", collectors)
+        self.assertNotIn("secrets", collectors)
+
     def test_stateful_monitoring_uses_distinct_retained_nvme_claim_templates(self):
         for kind, name, size in (
             ("Prometheus", "prometheus-data-nvme", "50Gi"),

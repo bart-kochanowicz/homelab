@@ -130,6 +130,8 @@ kubeStateMetrics:
   enabled: true
 
 kube-state-metrics:
+  # The chart's cluster role covers every collector: keep Secrets out of it.
+  collectorsExclude: [secrets]
   metricLabelsAllowlist:
     - nodes=[homelab.thecavespace.net/name]
   rbac:
