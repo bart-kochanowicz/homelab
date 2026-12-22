@@ -2,19 +2,19 @@
 # Manual edits may be lost in future updates.
 
 provider "registry.terraform.io/cloudflare/cloudflare" {
-  version     = "5.17.0"
-  constraints = "5.17.0"
+  version     = "5.30.0"
+  constraints = "5.30.0"
   hashes = [
-    "h1:N6T9tubZNTnj4KhFwEuxA8zn0GNf/pc4HUsj8MXrfPw=",
-    "h1:QDpQDZMMreh2Z8Pm3WxCe2I1d4NEOyvZvNGoY8+BDqo=",
-    "zh:33e24de8ecccb52b5588893cdfbd2b8942c86a8a855d32892d4be04b4ca8e064",
-    "zh:37bf1f79496650dbb7f6d6241ef54fbf3e1e6f0dbbc644806c0c78acfcdbc57c",
-    "zh:5c5f10424c93f0278cc8b497b3c942e1b17f114d87ed72aa21077e6f1f1e0379",
-    "zh:68bc559574f1a32d0497d22c15f9c07a26a04a0bff17a3f3776ee647e301d3d5",
-    "zh:90c1b92209c1f6435cb5c10a67d0e43b8730624124ce427fde3e529c1ec133aa",
-    "zh:9fdc1b8824ba004aad5bd943430aed523a50f7930ad0f7f04627fdb65d476460",
-    "zh:e3e4684a581a02b76dbd64bc40db25aec6df59e5de6afb266b7178ac4f9044cd",
+    "h1:NxMn7OFjTtzHfywm9ApG7ihXGUWTvHyYUlE7TfSDHbs=",
+    "h1:vSJ8bXDo/TK1f7h+KN9rJ3E8drnKezOM0OQdgu17mkc=",
+    "zh:12d72091aaa841671b1a9a5ef243ff444d8a4676e9bdaaca72e968db46030483",
+    "zh:84755faf99bb35c55081f570d80abd737aa6ebdadc9ee98d509c7bf61b405a78",
+    "zh:873edc434aca74b7ff6e8fa4176f11b0c7524c7aa33b3cc663d62de59c48bf75",
+    "zh:8af607c0cde90416ef83a7fd4c03e4c651e6ce72abbd88af63b0047328808a70",
+    "zh:b746bc5455cff876a5609ddfa79cb55c79fa2532fa7c3b073b7df1146716946e",
+    "zh:e6396e475cb58c23f1069328251c73435cc61af3d592201024eb66bc54831e88",
+    "zh:eb54bc62f198588d0b03c671395e03fdc6500b706b9b9f25b5a535e9c6c65941",
     "zh:f809ab383cca0a5f83072981c64208cbd7fa67e986a86ee02dd2c82333221e32",
-    "zh:fd28bd284a69c6bdd6df8e34367cfcba7eea04adc245c1c19f6909ff056d8ad4",
+    "zh:fbefd69e28768521d01ced3924f81fb86cfe8179375ab068bf5104ffc304d435",
   ]
 }

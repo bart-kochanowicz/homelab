@@ -39,7 +39,7 @@ chmod 600 terraform.tfvars
 
 | Root | Inputs |
 | --- | --- |
-| `cloudflare` | Account ID and management API token with R2 read, Zone Read and DNS Read access for `thecavespace.net`; S3 keys are separate. |
+| `cloudflare` | Account ID and management API token with R2 and Cloudflare Tunnel read access for the account, and Zone, DNS, Zone WAF, Cache Rules and SSL and Certificates read access for `thecavespace.net`; S3 keys are separate. |
 | `unifi` | Local credentials or API key; `controller.url=https://unifi.thecavespace.net` and your site. |
 
 Keep `.secrets/` and `terraform.tfvars` in the main checkout. A Git worktree

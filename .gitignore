@@ -30,6 +30,8 @@ terraform/**/*.tfvars.json
 *.restic-password
 *.pem
 *.key
+*.p12
+*.pfx
 
 # UniFi / GPON recovery material contains device identities or credentials.
 # Keep private LEOX parameter exports and UniFi backups outside Git.

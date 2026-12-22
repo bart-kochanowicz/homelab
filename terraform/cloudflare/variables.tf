@@ -1,5 +1,5 @@
 variable "cloudflare_api_token" {
-  description = "Cloudflare API token with R2 Storage Write, Zone Read and DNS Write permissions for thecavespace.net"
+  description = "Cloudflare API token with R2 Storage Write and Cloudflare Tunnel Write for the account, and Zone Read, DNS Write, Zone WAF Write, Cache Rules Write and SSL and Certificates Write for thecavespace.net"
   type        = string
   sensitive   = true
 }

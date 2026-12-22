@@ -41,7 +41,8 @@ Tests are grouped under `networking/`, `backups/`, `logging/`, `monitoring/` and
 `agents/`; shared fixtures live in each package's `support.py`. `agents/` runs
 the Claude Code hooks as Claude Code does and checks that skills, subagents and
 OpenSpec are wired together. Terraform's native tests live under
-`terraform/unifi/tests/` and run through `make validate-terraform-tests`.
+`terraform/unifi/tests/` and `terraform/cloudflare/tests/` and run through
+`make validate-terraform-tests`.
 
 ## VS Code
 
