@@ -6,6 +6,7 @@ namespace: home-assistant
 resources:
   - service-account.yaml
   - pvc.yaml
+  - person-detector-pvc.yaml
   - configmap.yaml
   - certificate.yaml
   - backend-tls-policy.yaml
@@ -31,7 +32,10 @@ configMapGenerator:
   - name: home-assistant-bin
     files:
       - config/bin/front-door-no-person.sh
-      - config/bin/front-door-person-detect.sh
+      - config/bin/front-door-person-detect.py
+  - name: person-detector-config
+    files:
+      - person-detector/start.sh
   - name: home-assistant-www-front-door
     files:
       - config/www/front-door/front-door-events-card.js

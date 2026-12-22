@@ -61,12 +61,12 @@ validate-dependencies:
 
 validate-python:
 	uv run --locked pyright
-	uv run --locked ruff check tests .claude/hooks scripts
-	uv run --locked ruff format --check tests .claude/hooks scripts
+	uv run --locked ruff check tests .claude/hooks scripts apps
+	uv run --locked ruff format --check tests .claude/hooks scripts apps
 
 format-python:
-	uv run --locked ruff check --fix tests .claude/hooks scripts
-	uv run --locked ruff format tests .claude/hooks scripts
+	uv run --locked ruff check --fix tests .claude/hooks scripts apps
+	uv run --locked ruff format tests .claude/hooks scripts apps
 
 validate-openspec:
 	@version="$$(openspec --version)"; [[ "$$version" == "$(OPENSPEC_VERSION)" ]] || \
