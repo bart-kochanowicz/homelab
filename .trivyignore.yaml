@@ -103,6 +103,11 @@ misconfigurations:
       - "helm-cilium.yaml"
     expired_at: 2026-12-31
     statement: Cilium chart configuration contains references, not plaintext secrets.
+  - id: KSV-0109
+    paths:
+      - "system-monitoring.yaml"
+    expired_at: 2027-01-31
+    statement: The Grafana chart's sidecar reload script reads its password from the environment; the ConfigMap holds no value.
   - id: KSV-0118
     paths:
       - "system-monitoring.yaml"

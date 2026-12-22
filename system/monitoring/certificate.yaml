@@ -26,3 +26,33 @@ spec:
   usages:
     - digital signature
     - server auth
+---
+# The operator's metrics endpoint. Prometheus verifies it with ca.crt of the same Secret,
+# which only the internal CA fills in.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: prometheus-operator
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  labels:
+    app.kubernetes.io/name: prometheus-operator
+    app.kubernetes.io/part-of: homelab
+spec:
+  secretName: prometheus-operator-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    name: homelab-internal-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+  dnsNames:
+    - kube-prometheus-stack-operator
+  renewBeforePercentage: 33
+  revisionHistoryLimit: 2
+  usages:
+    - digital signature
+    - server auth

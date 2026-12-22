@@ -9,7 +9,7 @@ loki:
     replicas: 0
   loki:
     image:
-      digest: sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28
+      digest: sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     auth_enabled: false
     podSecurityContext:
       fsGroup: 0
@@ -109,7 +109,7 @@ alloy:
       seccompProfile:
         type: RuntimeDefault
   image:
-    digest: sha256:8ab871206bd2d8f89277f53abffee5f452a293980788d52f85fa183a87a505a4
+    digest: sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
   fullnameOverride: alloy
   namespaceOverride: crafty-controller
   alloy:
