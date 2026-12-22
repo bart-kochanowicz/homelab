@@ -14,9 +14,10 @@ paths = [
   '''^apps/n8n/sealed-secret\.yaml$''',
   '''^apps/home-assistant/sealed-secret\.yaml$''',
   '''^apps/mosquitto/sealed-secret\.yaml$''',
-  '''^apps/semaphore/sealed-secret\.yaml$''',
   '''^apps/webos-dev-mode/sealed-secret\.yaml$''',
-  # Full-history scans include this removed manifest's ciphertext.
+  # Full-history scans include these removed manifests' ciphertext.
+  '''^apps/semaphore/sealed-secret\.yaml$''',
+  '''^system/backups/semaphore-sealed-secret\.yaml$''',
   '''^system/cloudflared/sealed-cloudflared-token\.yaml$''',
   '''^system/cloudflared/sealed-secret\.yaml$''',
   '''^system/cert-manager-ca/sealed-root-ca\.yaml$''',
@@ -30,6 +31,5 @@ paths = [
   '''^system/backups/crafty-controller-sealed-secret\.yaml$''',
   '''^system/backups/home-assistant-sealed-secret\.yaml$''',
   '''^system/backups/n8n-sealed-secret\.yaml$''',
-  '''^system/backups/semaphore-sealed-secret\.yaml$''',
   '''^system/backups/monitoring-sealed-secret\.yaml$''',
 ]

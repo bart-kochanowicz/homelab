@@ -1,3 +1,6 @@
+import ipaddress
+import re
+
 from .support import GatewayTestCase
 
 
@@ -231,3 +234,37 @@ class CraftyGatewayTests(GatewayTestCase):
                 }
             ],
         )
+
+    def test_houston_reaches_only_the_crafty_server_api_on_the_admin_gateway(self):
+        policy = next(
+            item
+            for item in self.resources_of_kind("SecurityPolicy")
+            if item["metadata"]["name"] == "private-admin-access"
+        )
+        self.assertEqual(policy["spec"]["authorization"]["defaultAction"], "Deny")
+        houston = ipaddress.ip_address("10.0.70.10")
+        rules = [
+            rule
+            for rule in policy["spec"]["authorization"]["rules"]
+            if any(
+                houston in ipaddress.ip_network(cidr)
+                for cidr in rule["principal"]["clientCIDRs"]
+            )
+        ]
+        self.assertEqual([rule["name"] for rule in rules], ["houston-crafty-api"])
+        (rule,) = rules
+        self.assertEqual(rule["principal"]["clientCIDRs"], ["10.0.70.10/32"])
+        hostname = "crafty-controller.thecavespace.net"
+        self.assertEqual(
+            rule["principal"]["headers"],
+            [{"name": ":authority", "values": [hostname, f"{hostname}:443"]}],
+        )
+        allowed = rule["operation"]["path"]["value"]
+        for path in (
+            "/api/v2/servers",
+            "/api/v2/servers/1/action",
+            "/api/v2/servers?x=1",
+        ):
+            self.assertIsNotNone(re.fullmatch(allowed, path), path)
+        for path in ("/", "/login", "/api/v2/users", "/api/v2/serversx"):
+            self.assertIsNone(re.fullmatch(allowed, path), path)

@@ -56,10 +56,6 @@ PRIVATE_PATHS = (
     (r"(^|/)[^/]+\.(restic-password|pem|key|p12|pfx)$", "is key material"),
     (r"(^|/)[^/]+\.credentials$", "is a Garage credentials profile"),
     (
-        r"(^|/)srv/terraform/semaphore-runner/(home|inputs)(/|$)",
-        "holds the Semaphore runner's token and read-only credentials",
-    ),
-    (
         r"(^|/)data/ucg-runtime/static-neighbours$",
         "lists the MAC addresses the gateway pins (infra/unifi/docs/ucg-runtime.md)",
     ),
@@ -429,8 +425,6 @@ def check_talosctl(args: list[str]) -> Decision | None:
     return None
 
 
-SEMAPHORE_READS = {"version", "help", "completion"}
-SEMAPHORE_USER_READS = {"get", "list"}
 SYSTEMCTL_MUTATING = {
     "start",
     "stop",
@@ -475,18 +469,6 @@ SSH_VALUE_FLAGS = {
 }
 
 
-def check_semaphore(args: list[str]) -> Decision | None:
-    sub = positional(args, {"--config", "--log-level", "--debug-filter"})
-    if not sub or sub[0] in SEMAPHORE_READS or {"-h", "--help"} & set(args):
-        return None
-    if sub[0] in {"users", "user"} and sub[1:2] and sub[1] in SEMAPHORE_USER_READS:
-        return None
-    return ask(
-        f"`semaphore {' '.join(sub[:2])}` changes the Semaphore server, its database "
-        "or Houston's runner registration."
-    )
-
-
 def ssh_remote_command(args: list[str]) -> str:
     """Return the command an ssh invocation runs on the remote host.
 
@@ -522,8 +504,6 @@ def check_tool(tool: str, args: list[str], cwd: str) -> Decision | None:
         return check_talosctl(args)
     if tool == "make":
         return check_make(args, cwd)
-    if tool == "semaphore":
-        return check_semaphore(args)
     if tool == "systemctl":
         sub = positional(args, {"-H", "--host", "-M", "--machine", "-p", "--property"})
         if sub[:1] and sub[0] in SYSTEMCTL_MUTATING:
