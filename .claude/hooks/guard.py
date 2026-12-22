@@ -53,7 +53,7 @@ PRIVATE_PATHS = (
         "holds UniFi or GPON recovery material",
     ),
     (r"(^|/)\.backups(/|$)", "holds local backup material"),
-    (r"(^|/)[^/]+\.(restic-password|pem|key)$", "is key material"),
+    (r"(^|/)[^/]+\.(restic-password|pem|key|p12|pfx)$", "is key material"),
     (r"(^|/)[^/]+\.credentials$", "is a Garage credentials profile"),
     (
         r"(^|/)srv/terraform/semaphore-runner/(home|inputs)(/|$)",

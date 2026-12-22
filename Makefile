@@ -100,6 +100,7 @@ validate-format: validate-terraform-layout
 
 validate-terraform-tests: validate-format
 	terraform -chdir=terraform/unifi test -no-color
+	terraform -chdir=terraform/cloudflare test -no-color
 
 validate-workflows: validate-gateway-api validate-metallb validate-envoy-gateway
 	$(MAKE) --no-print-directory --keep-going --jobs=$(PYTHON_TEST_JOBS) $(PYTHON_TEST_TARGETS)

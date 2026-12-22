@@ -194,6 +194,8 @@ class PrivateFileTests(unittest.TestCase):
                 "talos/talosconfig",
                 "infra/unifi/private/leox.txt",
                 "system/backups/server.key",
+                "phone.p12",
+                "phone.pfx",
                 "/srv/terraform/semaphore-runner/home/runner-token",
                 "/srv/terraform/semaphore-runner/inputs/unifi.tfvars",
                 "/srv/terraform/workspaces/garage-readonly.credentials",

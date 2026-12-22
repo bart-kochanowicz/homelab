@@ -28,7 +28,7 @@ runner holds is read-only.
 | Target | Credential | Created by |
 | --- | --- | --- |
 | Garage state | Key `semaphore-plan`: read on `terraform-state`; no write, owner or bucket creation | The `semaphore_runner` role, which refuses to save a key that can write |
-| Cloudflare | API token with **Workers R2 Storage Read**, **Zone Read** and **DNS Read** for `thecavespace.net` | Cloudflare dashboard |
+| Cloudflare | API token with **Workers R2 Storage Read** and **Cloudflare Tunnel Read** for the account, and **Zone Read**, **DNS Read**, **Zone WAF Read**, **Cache Rules Read** and **SSL and Certificates Read** for `thecavespace.net` | Cloudflare dashboard |
 | UniFi | Local **View Only** administrator, separate from the Actions account | UniFi Network → Admins & Users |
 
 Each root's inputs are an ignored, mode-600 `.tfvars` file on the controller,
