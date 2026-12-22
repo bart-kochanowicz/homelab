@@ -7,6 +7,7 @@ and VPN that each gateway allows. Home Assistant's remote hostname is the only
 exception, under the `home-assistant-remote-access` capability.
 
 ## Requirements
+
 ### Requirement: No public exposure
 Application endpoints SHALL have no public DNS record, Cloudflare Tunnel route
 or WAN port forward. The only exception is Home Assistant's remote hostname,
@@ -25,27 +26,6 @@ capability.
 #### Scenario: Private Home Assistant hostname
 - **WHEN** a client on the internet resolves `ha.thecavespace.net`
 - **THEN** Cloudflare DNS returns no record for it
-
-### Requirement: Gateway source restrictions
-The Home gateway SHALL accept clients from the Home, Admin and WireGuard
-networks. The Admin gateway SHALL accept clients from the Admin and WireGuard
-networks, plus the narrow exceptions its SecurityPolicy names.
-
-#### Scenario: IoT client opens an admin panel
-- **WHEN** a client on the IoT VLAN requests an Admin gateway hostname
-- **THEN** the gateway denies the request
-
-#### Scenario: Houston calls the Crafty API
-- **WHEN** Houston requests a path under `/api/v2/servers` on the Crafty hostname
-- **THEN** the gateway allows it, and denies Houston every other Crafty path
-
-#### Scenario: Houston's Semaphore runner polls the server
-- **WHEN** Houston requests a Semaphore runner API path on the Semaphore hostname
-- **THEN** the gateway allows it, and denies Houston the Semaphore UI, login and every other Semaphore API path
-
-#### Scenario: Houston opens another admin hostname
-- **WHEN** Houston requests any Admin gateway hostname other than Crafty and Semaphore
-- **THEN** the gateway denies the request
 
 ### Requirement: Default-deny pod networking
 Each application namespace whose workloads accept connections SHALL deny
@@ -113,3 +93,20 @@ plain-HTTP port that also serves an unauthenticated API, it SHALL admit only
 #### Scenario: Kubelet probes
 - **WHEN** the kubelet probes a pod that has an ingress policy
 - **THEN** the probe reaches the pod and passes
+
+### Requirement: Gateway client restrictions
+The Home gateway SHALL accept clients from the Home, Admin and WireGuard
+networks. The Admin gateway SHALL accept clients from the Admin and WireGuard
+networks, plus the narrow exceptions its SecurityPolicy names.
+
+#### Scenario: IoT client opens an admin panel
+- **WHEN** a client on the IoT VLAN requests an Admin gateway hostname
+- **THEN** the gateway denies the request
+
+#### Scenario: Houston calls the Crafty API
+- **WHEN** Houston requests a path under `/api/v2/servers` on the Crafty hostname
+- **THEN** the gateway allows it, and denies Houston every other Crafty path
+
+#### Scenario: Houston opens another admin hostname
+- **WHEN** Houston requests any Admin gateway hostname other than Crafty
+- **THEN** the gateway denies the request

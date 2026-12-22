@@ -58,12 +58,8 @@ class LiveChangeTests(unittest.TestCase):
                 "terraform state rm module.reservations.unifi_client.this",
                 "terraform import unifi_client.tv 0",
                 "terraform force-unlock 1234",
-                "semaphore runner register --stdin-registration-token --enabled",
-                "semaphore runner unregister --config /etc/semaphore-runner/config.json",
-                "semaphore users add --no-config --admin --login admin",
-                "sudo -u semaphore-runner-svc semaphore runner start --config c.json",
-                "systemctl restart semaphore-runner.service",
-                "ssh houston-01 'sudo systemctl stop semaphore-runner.service'",
+                "systemctl restart github-runner.service",
+                "ssh houston-01 'sudo systemctl stop github-runner.service'",
                 "ssh -o BatchMode=yes houston-01 sudo rm -f runner-token; systemctl start x",
             ],
         )
@@ -73,7 +69,7 @@ class LiveChangeTests(unittest.TestCase):
             bash("ssh houston-01 'cd /srv && terraform -chdir=unifi apply'"), "deny"
         )
         self.assertEqual(
-            bash("ssh -i key -p 22 -- houston-01 semaphore runner unregister"), "ask"
+            bash("ssh -i key -p 22 -- houston-01 systemctl stop garage.service"), "ask"
         )
         self.assert_decisions(
             "deny",
@@ -86,8 +82,8 @@ class LiveChangeTests(unittest.TestCase):
         self.assert_decisions(
             "",
             [
-                "ssh houston-01 'systemctl status semaphore-runner.service'",
-                "ssh houston-01 'journalctl -u semaphore-runner.service -n 50'",
+                "ssh houston-01 'systemctl status github-runner.service'",
+                "ssh houston-01 'journalctl -u github-runner.service -n 50'",
                 "ssh -T -L 127.0.0.1:13900:127.0.0.1:3900 houston-01 'echo ready; read -r'",
                 "ssh houston-01",
             ],
@@ -109,10 +105,7 @@ class LiveChangeTests(unittest.TestCase):
                 "talosctl etcd snapshot db.snapshot",
                 "ansible-playbook playbooks/houston.yml --check --diff",
                 "gh pr list",
-                "semaphore version",
-                "semaphore runner register --help",
-                "semaphore users list --no-config",
-                "systemctl status semaphore-runner.service",
+                "systemctl status github-runner.service",
                 "git log --oneline | head -5",
                 "echo 'unbalanced",
             ],
@@ -158,9 +151,7 @@ class LiveChangeTests(unittest.TestCase):
                 "cat .secrets/terraform/garage.credentials",
                 "grep token terraform/unifi/terraform.tfvars",
                 "terraform -chdir=terraform/unifi init -migrate-state",
-                "ssh houston-01 'sudo cat /srv/terraform/semaphore-runner/home/runner-token'",
-                "ssh houston-01 sudo cat /srv/terraform/semaphore-runner/home/garage-readonly.credentials",
-                "ssh houston-01 'sudo ls /srv/terraform/semaphore-runner/inputs'",
+                "ssh houston-01 'sudo cat /srv/terraform/workspaces/garage-readonly.credentials'",
                 "ssh houston-01 cat /srv/terraform/workspaces/garage-readonly.credentials",
                 "cat /data/ucg-runtime/static-neighbours",
                 "ssh root@192.168.1.1 cat /data/ucg-runtime/static-neighbours",
@@ -196,8 +187,6 @@ class PrivateFileTests(unittest.TestCase):
                 "system/backups/server.key",
                 "phone.p12",
                 "phone.pfx",
-                "/srv/terraform/semaphore-runner/home/runner-token",
-                "/srv/terraform/semaphore-runner/inputs/unifi.tfvars",
                 "/srv/terraform/workspaces/garage-readonly.credentials",
                 "/data/ucg-runtime/static-neighbours",
             ):

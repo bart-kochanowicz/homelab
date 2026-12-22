@@ -246,40 +246,6 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: kubelet-probes-semaphore
-  namespace: semaphore
-spec:
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: semaphore
-  ingress:
-    - fromEntities:
-        - host
-      toPorts:
-        - ports:
-            - port: "3000"
-              protocol: TCP
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: kubelet-probes-semaphore-reloader
-  namespace: semaphore
-spec:
-  endpointSelector:
-    matchLabels:
-      app: semaphore-reloader
-  ingress:
-    - fromEntities:
-        - host
-      toPorts:
-        - ports:
-            - port: "9090"
-              protocol: TCP
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
   name: kubelet-probes-home-assistant-reloader
   namespace: home-assistant
 spec:

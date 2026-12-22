@@ -1,4 +1,0 @@
----
-- name: Configure the Semaphore plan runner when enabled
-  ansible.builtin.import_tasks: configure.yml
-  when: semaphore_runner_enabled | bool

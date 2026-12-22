@@ -3,7 +3,7 @@ from .support import GatewayTestCase
 
 class ReloaderTests(GatewayTestCase):
     def test_reloaders_are_namespaced_and_can_only_patch_their_application(self):
-        for namespace in ("home-assistant", "n8n", "semaphore"):
+        for namespace in ("home-assistant", "n8n"):
             with self.subTest(namespace=namespace):
                 resources = self.rendered(f"helm-{namespace}-reloader.yaml")
                 self.assertFalse(

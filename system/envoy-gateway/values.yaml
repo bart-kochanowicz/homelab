@@ -28,7 +28,6 @@ gateway-helm:
               - crafty-controller
               - argocd
               - n8n
-              - semaphore
               - monitoring
               - sealed-secrets
               - vault

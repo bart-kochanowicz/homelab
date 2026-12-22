@@ -16,8 +16,6 @@ spec:
       server: https://kubernetes.default.svc
     - namespace: n8n
       server: https://kubernetes.default.svc
-    - namespace: semaphore
-      server: https://kubernetes.default.svc
     - namespace: webos-dev-mode
       server: https://kubernetes.default.svc
   clusterResourceBlacklist:
@@ -76,8 +74,6 @@ spec:
     - namespace: mosquitto
       server: https://kubernetes.default.svc
     - namespace: n8n
-      server: https://kubernetes.default.svc
-    - namespace: semaphore
       server: https://kubernetes.default.svc
     - namespace: sealed-secrets
       server: https://kubernetes.default.svc
@@ -241,8 +237,6 @@ spec:
     - namespace: home-assistant
       server: https://kubernetes.default.svc
     - namespace: n8n
-      server: https://kubernetes.default.svc
-    - namespace: semaphore
       server: https://kubernetes.default.svc
     - namespace: monitoring
       server: https://kubernetes.default.svc

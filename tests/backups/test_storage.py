@@ -72,8 +72,7 @@ class PvcStorageTests(PvcBackupTestCase):
             executable.chmod(0o700)
         cases = {
             "/var/mnt/nvme/n8n/n8n-data-nvme/pvc-test": "1000:1000",
-            "/var/mnt/nvme/semaphore/semaphore-data-nvme/pvc-test": "1001:1001",
-            "/var/mnt/nvme/pvc-test_semaphore_semaphore-data-nvme": "1001:1001",
+            "/var/mnt/nvme/pvc-test_n8n_n8n-data-nvme": "1000:1000",
             "/var/mnt/nvme/other/data/pvc-test": "0:0",
         }
         for path, owner in cases.items():
