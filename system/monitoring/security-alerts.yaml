@@ -138,7 +138,7 @@ spec:
                   )
                 )
                 or
-                # kube-state-metrics no longer puts the node on init container requests.
+                # Init container requests carry no node label.
                 kube_pod_init_container_resource_requests{resource="memory"}
                 * on (namespace, pod, uid) group_left (node)
                 max by (node, namespace, pod, uid) (kube_pod_info{node!=""})
@@ -162,7 +162,7 @@ spec:
                   )
                 )
                 or
-                # kube-state-metrics no longer puts the node on init container requests.
+                # Init container requests carry no node label.
                 kube_pod_init_container_resource_requests{resource="cpu"}
                 * on (namespace, pod, uid) group_left (node)
                 max by (node, namespace, pod, uid) (kube_pod_info{node!=""})
