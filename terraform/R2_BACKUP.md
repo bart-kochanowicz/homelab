@@ -8,7 +8,10 @@ The provider does not refresh `r2.dev`: verify it is disabled and no public
 custom domains exist. Snapshots contain secrets; retain each receipt's key and SHA256.
 
 Actions verifies backups before and after apply. A failed pre-backup stops apply;
-a failed post-backup does not undo it. See [plan and apply](README.md#plan-and-apply).
+a failed post-backup does not undo it. Later runs without changes skip apply and
+its backups, so after a failed post-backup start a manual run with
+`approve_unchanged` or take a [production snapshot](#production-snapshot).
+See [plan and apply](README.md#plan-and-apply).
 
 ## Credentials
 

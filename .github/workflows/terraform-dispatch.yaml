@@ -13,7 +13,7 @@ on:
         options: [all, cloudflare, unifi, crafty]
         default: all
       approve_unchanged:
-        description: Ask for approval even without changes (initializes a new root's state)
+        description: Ask for approval even without changes (new root's state or a missed state backup)
         type: boolean
         default: false
 
@@ -78,7 +78,7 @@ jobs:
           # Succeeds only when the complete plan log proves there is nothing to apply.
           # Any doubt means approval. Never print the log: it is private.
           plan_is_empty() {
-            local job log
+            local job log status=0
             for _ in 1 2 3; do
               if job=$(gh api "repos/bart-kochanowicz/homelab-automation/actions/runs/$2/jobs?per_page=100" \
                 --jq ".jobs[] | select(.name == \"Terraform plan / $1\") | .id") &&
@@ -87,8 +87,10 @@ jobs:
                   "repos/bart-kochanowicz/homelab-automation/actions/jobs/$job/logs") &&
                 log=$(sed $'s/\x1b\\[[0-9;]*m//g; s/\r$//' <<< "$log") &&
                 grep -qE '^[0-9TZ:.-]+ Plan saved on Houston;' <<< "$log"; then
-                grep -qE '^[0-9TZ:.-]+ No changes\. Your infrastructure matches the configuration\.$' <<< "$log" &&
-                  ! grep -qE '^[0-9TZ:.-]+ (Plan: |Changes to Outputs:)' <<< "$log"
+                grep -qE '^[0-9TZ:.-]+ No changes\. Your infrastructure matches the configuration\.$' <<< "$log" || return 1
+                grep -qE '^[0-9TZ:.-]+ (Plan: |Changes to Outputs:)' <<< "$log" || status=$?
+                # 1 means no match; a grep error (2 or more) is doubt.
+                (( status == 1 ))
                 return
               fi
               sleep 5

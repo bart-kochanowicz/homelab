@@ -447,6 +447,23 @@ class TerraformEmptyPlanTests(unittest.TestCase):
             )
             self.assertNotIn("private-value", summary + printed)
 
+    def test_manual_input_reaches_the_plan_step(self):
+        step = yaml.safe_load(WORKFLOW.read_text())["jobs"]["plan"]["steps"][0]
+        self.assertEqual(
+            step["env"]["APPROVE_UNCHANGED"],
+            "${{ inputs.approve_unchanged || false }}",
+        )
+
+    def test_private_gate_can_identify_the_approved_plans(self):
+        # homelab-automation finds the approval by this job name and these step fields.
+        apply = yaml.safe_load(WORKFLOW.read_text())["jobs"]["apply"]
+        self.assertEqual(apply["name"], "Approve and apply saved plans")
+        for root in ("cloudflare", "unifi", "crafty"):
+            self.assertIn(
+                f"{root}:${{{{ needs.plan.outputs.{root} }}}}",
+                apply["steps"][0]["name"],
+            )
+
     def test_apply_needs_a_plan_with_changes(self):
         apply = yaml.safe_load(WORKFLOW.read_text())["jobs"]["apply"]
         self.assertEqual(apply["environment"], "terraform-production")
@@ -471,6 +488,15 @@ class TerraformSupersededRunTests(unittest.TestCase):
     ) -> list[int]:
         job = yaml.safe_load(WORKFLOW.read_text())["jobs"]["cancel-superseded"]
         self.assertEqual(job["permissions"], {"actions": "write"})
+        self.assertEqual(job["needs"], "plan")
+        self.assertEqual(
+            job["steps"][0]["env"],
+            {
+                "GH_TOKEN": "${{ github.token }}",
+                "SOURCE_SHA": "${{ needs.plan.outputs.source_sha }}",
+                "ROOT": "${{ inputs.terraform_root || 'all' }}",
+            },
+        )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             requests = root / "requests"

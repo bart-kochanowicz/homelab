@@ -15,14 +15,18 @@ provider lock files.
 Successful `main` validation starts the
 [Terraform workflow](https://github.com/bart-kochanowicz/homelab/actions/workflows/terraform-dispatch.yaml).
 Houston creates plans in the private automation repository. Only plans with
-changes, or whose result cannot be read, ask for approval; a run without them
-finishes on its own. Review the linked plan logs, then use
-**Review deployments → Approve and deploy** to apply those saved plans.
-New plans cancel older runs that still wait for approval; a single-root run
-keeps those of the same commit. To initialize a new root's empty state, start a
-manual run with `approve_unchanged`. Manual runs select `all`, `cloudflare`, `unifi` or `crafty` and plan
-the current `main` only after its latest Validate run passed. Changed source,
-changed state or an expired plan requires a new plan and approval.
+changes, or whose result cannot be read, ask for approval. Review the linked
+plan logs, then use **Review deployments → Approve and deploy** to apply those
+saved plans. Changed source, changed state or an expired plan requires a new
+plan and approval.
+
+Manual runs select `all`, `cloudflare`, `unifi` or `crafty` and plan the current
+`main` only after its latest Validate run passed. Set `approve_unchanged` to
+apply a plan without changes: it initializes a new root's empty state, or
+repeats a [state backup](R2_BACKUP.md) that failed after an apply.
+
+New plans cancel older runs that still wait for approval. A single-root run
+keeps those of the same commit, because they may cover other roots.
 
 The runner reads [private Actions credentials](https://github.com/bart-kochanowicz/homelab-automation#github-configuration).
 Local plans use read-only Garage access;
