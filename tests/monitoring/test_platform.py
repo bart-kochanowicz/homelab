@@ -1,5 +1,6 @@
 import json
 import subprocess
+from typing import Any
 
 from .support import ROOT, MonitoringTestCase
 
@@ -57,6 +58,32 @@ class MonitoringPlatformTests(MonitoringTestCase):
                 and item.get("type") == "kubernetes.io/service-account-token"
                 for item in self.resources
             )
+        )
+
+    def test_operator_serves_a_certificate_the_repository_issues(self):
+        def named(kind: str, name: str) -> dict[str, Any]:
+            return next(
+                item
+                for item in self.resources
+                if item["kind"] == kind and item["metadata"]["name"] == name
+            )
+
+        certificate = named("Certificate", "prometheus-operator")["spec"]
+        self.assertEqual(certificate["issuerRef"]["name"], "homelab-internal-ca")
+        volumes = named("Deployment", "kube-prometheus-stack-operator")["spec"][
+            "template"
+        ]["spec"]["volumes"]
+        self.assertIn(
+            certificate["secretName"],
+            [volume.get("secret", {}).get("secretName") for volume in volumes],
+        )
+        tls = named("ServiceMonitor", "kube-prometheus-stack-operator")["spec"][
+            "endpoints"
+        ][0]["tlsConfig"]
+        self.assertIn(tls["serverName"], certificate["dnsNames"])
+        self.assertEqual(
+            (tls["ca"]["secret"]["name"], tls["ca"]["secret"]["key"]),
+            (certificate["secretName"], "ca.crt"),
         )
 
     def test_stateful_monitoring_uses_distinct_retained_nvme_claim_templates(self):

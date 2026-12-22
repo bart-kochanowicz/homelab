@@ -1,6 +1,6 @@
 images:
-  sqlite: docker.io/keinos/sqlite3:3.53.4@sha256:6addaf450aea7e098e7d6f059d43501c317ec70494c1ace3cc94bfe1631cbfa5
-  archive: busybox:1.37.0@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028
+  sqlite: docker.io/keinos/sqlite3:3.55.0@sha256:0138718854c2b65d4134b2f835e9feede6245f72064efbc86a0dc702f7850329
+  archive: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
   k8up: ghcr.io/k8up-io/k8up:v2.16.1@sha256:f59bfa37c51511d5ad67e53816fb55c62d0e6411890e59bb6b965923129f30b5
 applications:
 - namespace: home-assistant

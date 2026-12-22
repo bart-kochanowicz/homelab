@@ -101,6 +101,11 @@ misconfigurations:
       - "helm-cilium.yaml"
     expired_at: 2027-03-31
     statement: Policy Secret sync settings have secret in their names; the values are booleans and a namespace name.
+  - id: KSV-0109
+    paths:
+      - "system-monitoring.yaml"
+    expired_at: 2027-01-31
+    statement: The Grafana chart's sidecar reload script reads its password from the environment; the ConfigMap holds no value.
   - id: KSV-0119
     paths:
       - "helm-cilium.yaml"

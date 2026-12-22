@@ -976,7 +976,8 @@ without a trailing newline, and save it to
 `system/cert-manager-acme/sealed-cloudflare-token.yaml`.
 
 Commit the SealedSecret and sync `cert-manager-acme`. Cert-manager owns temporary
-challenge records. An internal CA issuer also exists in `system/cert-manager-ca/`;
+challenge records. The internal CA issuer in `system/cert-manager-ca/` signs only
+the Prometheus operator's metrics certificate, `monitoring/prometheus-operator`;
 keep its offline key under `.secrets/` with a separate backup. CA rotation requires
 distributing the replacement public trust before removing the old CA.
 

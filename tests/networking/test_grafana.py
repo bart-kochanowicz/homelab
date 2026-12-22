@@ -170,7 +170,10 @@ class GrafanaGatewayTests(GatewayTestCase):
                 settings["server"][key], f"{mount['mountPath']}/{filename}"
             )
         self.assertEqual(deployment["spec"]["strategy"], {"type": "Recreate"})
-        for probe in ("readinessProbe", "livenessProbe"):
+        for probe, path in (
+            ("readinessProbe", "/api/health"),
+            ("livenessProbe", "/healthz"),
+        ):
             request = grafana[probe]["httpGet"]
             port = request["port"]
             if isinstance(port, str):
@@ -183,7 +186,7 @@ class GrafanaGatewayTests(GatewayTestCase):
             self.assertEqual(
                 request,
                 {
-                    "path": "/api/health",
+                    "path": path,
                     "port": request["port"],
                     "scheme": "HTTPS",
                 },
@@ -223,9 +226,11 @@ class GrafanaGatewayTests(GatewayTestCase):
             container = next(item for item in pod["containers"] if item["name"] == name)
             env = {item["name"]: item.get("value") for item in container["env"]}
             self.assertEqual(
-                env["REQ_URL"],
+                env["RELOAD_URL"],
                 f"https://{backend}:3000/api/admin/provisioning/{kind}/reload",
             )
+            # With REQ_* set, the sidecar sends the admin login with every download.
+            self.assertFalse({"REQ_URL", "REQ_USERNAME", "REQ_PASSWORD"} & set(env))
             self.assertNotEqual(env.get("REQ_SKIP_TLS_VERIFY", "false").lower(), "true")
 
     def test_grafana_ingress_preserves_scraping_and_excludes_other_clients(self):

@@ -5,5 +5,5 @@ type: application
 version: 0.1.0
 dependencies:
   - name: gateway-crds-helm
-    version: v1.9.3
+    version: v1.10.1
     repository: oci://docker.io/envoyproxy

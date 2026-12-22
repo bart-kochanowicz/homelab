@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: sealed-secrets-web
-          image: ghcr.io/bakito/sealed-secrets-web:v3.3.2@sha256:cb4d892c61c3765699ba7b657a4a84e6abc1b00611d74de6808011a5ca2c27f1
+          image: ghcr.io/bakito/sealed-secrets-web:v3.3.3@sha256:4bfe2ca8356753c1ba0dd6390ee79d554ef09246b1331926f7d1bc008ac0ba16
           args:
             - --disable-load-secrets
             - --sealed-secrets-service-name=sealed-secrets-controller
@@ -62,7 +62,7 @@ spec:
             capabilities:
               drop: [ALL]
         - name: tls-proxy
-          image: docker.io/envoyproxy/envoy:distroless-v1.39.6@sha256:1cac8b3a2f72d5a0918f54d7b49e68aae0b0ba325c2d50c8a9a3fff7a4d1f994
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded
           args: ["-c", "/etc/envoy/config/envoy.yaml", "--log-level", "warning"]
           ports:
             - name: https

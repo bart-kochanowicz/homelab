@@ -9,7 +9,7 @@
     argocd_release: argocd
     argocd_chart: argo-cd
     argocd_repo: https://argoproj.github.io/argo-helm
-    argocd_version: 10.20.0
+    argocd_version: 10.20.12
 
   tasks:
     - name: Check if kubectl is available
@@ -68,7 +68,7 @@
           redis:
             image:
               repository: docker.io/library/redis
-              tag: 8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763
+              tag: 8.6.10-alpine@sha256:5624857f9a20b7d187dcf8d14b2aa7a5e4bf853ffb8658ceb83b6dfa74d6ab22
           configs:
             params:
               applicationsetcontroller.policy: sync

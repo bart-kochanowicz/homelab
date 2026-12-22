@@ -592,18 +592,20 @@ tests:
       values: 1+0x40
     - series: kube_pod_container_resource_requests{node="worker",namespace="app",pod="starting",uid="starting",container="helper",resource="cpu"}
       values: 1+0x40
-    - series: kube_pod_init_container_resource_requests{node="worker",namespace="app",pod="starting",uid="starting",container="init-large",resource="cpu"}
+    - series: kube_pod_init_container_resource_requests{namespace="app",pod="starting",uid="starting",container="init-large",resource="cpu"}
       values: 3.8+0x40
-    - series: kube_pod_init_container_resource_requests{node="worker",namespace="app",pod="starting",uid="starting",container="init-small",resource="cpu"}
+    - series: kube_pod_init_container_resource_requests{namespace="app",pod="starting",uid="starting",container="init-small",resource="cpu"}
       values: 1.5+0x40
     - series: kube_pod_container_resource_requests{node="worker",namespace="app",pod="starting",uid="starting",container="main",resource="memory"}
       values: 10+0x40
     - series: kube_pod_container_resource_requests{node="worker",namespace="app",pod="starting",uid="starting",container="helper",resource="memory"}
       values: 10+0x40
-    - series: kube_pod_init_container_resource_requests{node="worker",namespace="app",pod="starting",uid="starting",container="init-large",resource="memory"}
+    - series: kube_pod_init_container_resource_requests{namespace="app",pod="starting",uid="starting",container="init-large",resource="memory"}
       values: 95+0x40
-    - series: kube_pod_init_container_resource_requests{node="worker",namespace="app",pod="starting",uid="starting",container="init-small",resource="memory"}
+    - series: kube_pod_init_container_resource_requests{namespace="app",pod="starting",uid="starting",container="init-small",resource="memory"}
       values: 30+0x40
+    - series: kube_pod_info{node="worker",namespace="app",pod="starting",uid="starting"}
+      values: 1+0x40
     - series: kube_pod_status_phase{namespace="app",pod="starting",uid="starting",phase="Pending"}
       values: 1+0x40
     alert_rule_test:

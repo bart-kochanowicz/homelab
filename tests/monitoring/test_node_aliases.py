@@ -35,6 +35,11 @@ class NodeAliasTests(MonitoringTestCase):
             for metric, labels, values in (
                 ("kube_node_info", f'node="{node}"', "1+0x10"),
                 (
+                    "kube_pod_info",
+                    f'node="{node}",namespace="app",pod="live-{node}",uid="live-{node}"',
+                    "1+0x10",
+                ),
+                (
                     "kube_node_status_allocatable",
                     f'node="{node}",resource="cpu"',
                     "4+0x10",
@@ -90,13 +95,14 @@ class NodeAliasTests(MonitoringTestCase):
                 ("cpu", 0.4, 0.9, 0.6, 4),
                 ("memory", 20, 40, 30, 100),
             ):
-                labels = f'node="{node}",namespace="app",pod="live-{node}",uid="live-{node}",resource="{resource}"'
+                labels = f'namespace="app",pod="live-{node}",uid="live-{node}",resource="{resource}"'
                 for metric, extra, value in (
                     (
                         "kube_pod_container_resource_requests",
-                        'container="sidecar"',
+                        f'node="{node}",container="sidecar"',
                         sidecar,
                     ),
+                    # Init container requests carry no node; kube_pod_info supplies it.
                     (
                         "kube_pod_init_container_resource_requests",
                         'container="init"',
@@ -104,7 +110,7 @@ class NodeAliasTests(MonitoringTestCase):
                     ),
                     (
                         "kube_pod_container_resource_requests",
-                        'container="app",instance="ksm-b"',
+                        f'node="{node}",container="app",instance="ksm-b"',
                         duplicate,
                     ),
                 ):
