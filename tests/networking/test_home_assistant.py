@@ -1,4 +1,6 @@
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -6,10 +8,15 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from urllib.error import HTTPError
+
+from PIL import Image
 
 from .support import ROOT, GatewayTestCase, acl_allows, acl_rules
 
@@ -524,6 +531,63 @@ class HomeAssistantGatewayTests(GatewayTestCase):
             [{"name": "image_tensor:0", "shape": [1, 1, 2, 3], "datatype": "UINT8"}],
         )
         self.assertEqual(request.data[length:], b"RGBRGB")
+
+    def test_detector_prints_what_the_automation_reads(self):
+        requests: list[tuple[dict[str, Any], bytes]] = []
+        answers: list[tuple[int, bytes]] = []
+
+        class Server(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                length = int(self.headers["Inference-Header-Content-Length"])
+                requests.append((json.loads(body[:length]), body[length:]))
+                status, answer = answers.pop(0)
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(answer)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Server)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+
+        with tempfile.TemporaryDirectory(dir=ROOT / ".cache") as directory:
+            script = self.detector_script(
+                Path(directory), f"http://127.0.0.1:{server.server_port}/infer"
+            )
+            picture = Path(directory) / "2026-11-23_14-05-24.jpg"
+
+            def run(mode: str, status: int, scores: list[float]) -> str:
+                Image.new(mode, (4, 2), "white").save(picture)
+                outputs = [
+                    {"name": script.SCORES, "data": scores},
+                    {"name": script.CLASSES, "data": [1.0] * len(scores)},
+                ]
+                answers.append((status, json.dumps({"outputs": outputs}).encode()))
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    try:
+                        self.assertEqual(script.main([str(picture)]), 0)
+                    except HTTPError as error:
+                        error.close()
+                return output.getvalue()
+
+            # The automation reads `detections` and the label `person`.
+            self.assertEqual(
+                json.loads(run("RGB", 200, [0.97, 0.2])),
+                {"detections": [{"label": "person", "confidence": 97.0}]},
+            )
+            # Nobody, on an infrared picture with one channel, is still an answer.
+            self.assertEqual(json.loads(run("L", 200, [0.2])), {"detections": []})
+            for header, pixels in requests:
+                # Height before width, three channels.
+                self.assertEqual(header["inputs"][0]["shape"], [1, 2, 4, 3])
+                self.assertEqual(pixels, b"\xff" * 24)
+            # A failed check prints nothing, so it is not taken for "nobody".
+            self.assertEqual(run("RGB", 500, [0.97]), "")
 
     def test_detector_waits_for_the_archive_file(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".cache") as directory:

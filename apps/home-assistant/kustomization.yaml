@@ -16,7 +16,8 @@ resources:
   # MOONLIGHT_CONSOLE_WEBHOOK_ID for the Moonlight console package.
   - sealed-secret.yaml
 
-# One ConfigMap per directory of config/, which mirrors the layout of /config. The names
+# One ConfigMap per directory of config/, which mirrors the layout of /config, and one
+# for the start script of the person detector, which runs in its own container. The names
 # get a content hash, so a change to any of them rolls the pod. A new file in one of
 # these directories must be listed here.
 generatorOptions:

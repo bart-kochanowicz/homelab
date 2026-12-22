@@ -26,7 +26,9 @@ download() {
 
 until verify "$model"; do
     echo "Downloading the person detection model"
-    download && continue
+    # In the background, so that a stop does not wait for the download.
+    download &
+    wait $! && continue
     rm -f "$partial"
     echo "The download failed or its checksum is wrong; trying again in a minute" >&2
     sleep 60 &
