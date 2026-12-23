@@ -191,7 +191,7 @@ class CloudflaredTests(GatewayTestCase):
                 ("cloudflare_certificate_authorities_hostname_associations", "this"),
                 ("cloudflare_client_certificate", "this"),
                 ("cloudflare_d1_database", "this"),
-                ("cloudflare_dns_record", "brevo"),
+                ("cloudflare_dns_record", "dmarc"),
                 ("cloudflare_dns_record", "this"),
                 ("cloudflare_email_routing_address", "recipient"),
                 ("cloudflare_email_sending_subdomain", "this"),
