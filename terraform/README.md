@@ -55,7 +55,8 @@ rejection of unauthenticated messages. Private service names are managed in UniF
 a cron trigger. Alertmanager reaches it at `workers.dev`, so it has no route in the
 zone. It sends from `alarm@thecavespace.net`: Cloudflare creates and locks the MX,
 SPF and DKIM records under `cf-bounce` itself, so they are not in `dns.tf`. The
-recipient must open Cloudflare's confirmation link once after the first apply.
+recipient must open Cloudflare's confirmation link once after the first apply,
+unless it is the account's own address, which Cloudflare verifies itself.
 Operation is described in the
 [monitoring guide](../system/monitoring/README.md#outage-alarm).
 

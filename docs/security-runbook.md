@@ -1156,13 +1156,17 @@ Service > Email Sending > Suppressions**. `E_RECIPIENT_NOT_ALLOWED` or
 confirmation link again under **Email Routing > Destination addresses**. The Worker
 tries again within an hour.
 
+For the `email` integration, Alertmanager's own emails fail. Error `535` in its log
+means that the token in `alertmanager-email` is wrong or revoked. For other refusals,
+check the same suppression list and destination address.
+
 Setup, the trial alarm and token rotation are in the
 [monitoring guide](../system/monitoring/README.md#outage-alarm).
 
 ## Monitoring and credentials
 
 Prometheus collects metrics; Grafana provides dashboards and the Alertmanager
-view. [Email notifications](../system/monitoring/README.md) use Brevo for incident,
+view. [Email notifications](../system/monitoring/README.md) use Cloudflare for incident,
 recovery and weekly delivery-check messages. K8up backup alerts cover failures,
 missing successes, daily copies older than 36 hours and weekly Crafty panel
 copies older than eight days. [Minecraft backup alerts](../system/logging/README.md)
