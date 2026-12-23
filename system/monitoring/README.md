@@ -117,9 +117,10 @@ matching Alertmanager version's `amtool check-config`. Use
 Replace `system/monitoring/alertmanager-email-sealed-secret.yaml` and preserve
 its `argocd.argoproj.io/sync-wave: "-1"` annotation.
 
-Keep the local file mode `600`. To rotate the token, roll it under **Manage account >
-Account API tokens** in Cloudflare and reseal at once: the old value stops working
-immediately.
+Keep the local file mode `600`. To rotate the token, create a second one with the same
+permission under **Manage account > Account API tokens** in Cloudflare, reseal, merge,
+and delete the old one after an email arrives. Roll a leaked token instead: its old
+value stops working immediately, and alert emails fail until the resealed Secret syncs.
 
 The outage alarm uses the same provider. If Cloudflare stops sending email for the
 account, neither path can report it: the weekly emails stop, and Grafana shows

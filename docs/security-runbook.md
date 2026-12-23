@@ -1156,6 +1156,10 @@ Service > Email Sending > Suppressions**. `E_RECIPIENT_NOT_ALLOWED` or
 confirmation link again under **Email Routing > Destination addresses**. The Worker
 tries again within an hour.
 
+For the `email` integration, Alertmanager's own emails fail. Error `535` in its log
+means that the token in `alertmanager-email` is wrong or revoked. For other refusals,
+check the same suppression list and destination address.
+
 Setup, the trial alarm and token rotation are in the
 [monitoring guide](../system/monitoring/README.md#outage-alarm).
 
