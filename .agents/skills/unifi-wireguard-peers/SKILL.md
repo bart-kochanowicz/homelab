@@ -11,7 +11,11 @@ description: Add a trusted device to the homelab's administrative UniFi WireGuar
 2. Add the peer to `local.vpn_peers` in `terraform/unifi/vpn.tf`. Pick an unused
    host address in `local.vpn_subnet`, excluding the network, gateway and broadcast
    addresses. Reference `var.vpn_peer_public_keys["<peer>"]` and use the existing
-   split routes and firewall policy. Add a placeholder under `vpn_peer_public_keys`
+   split routes and firewall policy. The peer gets no SSH to the MoonlightOS client
+   (Skylab) unless the user asks for it: that needs its name in
+   `local.vpn_moonlightos_ssh_peers`, which adds a firewall source and a route, and
+   edits to the tests that pin both and to the rule's description, which names the
+   MacBook. Add a placeholder under `vpn_peer_public_keys`
    in `terraform/unifi/terraform.tfvars.example` and a distinct, valid test public
    key in every root test that supplies that map (`rg -n 'vpn_peer_public_keys' terraform/unifi/tests`).
 3. Run `terraform fmt -recursive terraform` and `make validate`. Before merging
@@ -24,7 +28,8 @@ description: Add a trusted device to the homelab's administrative UniFi WireGuar
 4. Use `terraform-plan-review` and the [Actions approval workflow](../../../terraform/README.md#plan-and-apply).
    A peer-only plan creates `module.vpn.unifi_wireguard_peer.this["<peer>"]`
    and updates `wireguard_clients`. Recommend approval only when the plan
-   contains those two changes. If the automatic plan ran before the secret
+   contains those two changes, or, for a peer granted SSH to the MoonlightOS client,
+   also in-place updates of the `vpn-moonlightos-ssh` allow and reply policies. If the automatic plan ran before the secret
    update, start a fresh `unifi` workflow run.
 5. After apply, retrieve the new peer's settings in a private terminal with the
    [local backend](../../../terraform/LOCAL_PLAN.md) initialized and the Houston

@@ -237,12 +237,19 @@ run "client_output_when_controller_omits_public_key" {
       issensitive(output.wireguard_clients) &&
       issensitive(local.vpn_peers["macbook-01"].public_key) &&
       strcontains(output.wireguard_clients["macbook-01"], "PublicKey = hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=") &&
-      !strcontains(output.wireguard_clients["macbook-01"], "PrivateKey =") &&
+      alltrue([for config in values(output.wireguard_clients) : !strcontains(config, "PrivateKey =")]) &&
       alltrue([for pair in ["vpn/internal", "internal/vpn", "vpn/gateway", "gateway/vpn", "vpn/external", "external/vpn"] :
         contains(keys(module.firewall.policy_order.deny), pair)
       ])
     )
     error_message = "Client settings require the derived public key without private key assignments; the root must also enable VPN guards."
+  }
+  assert {
+    condition = alltrue([for peer, config in output.wireguard_clients :
+      strcontains(config, "10.0.40.119/32") == (peer == "macbook-01") &&
+      !strcontains(config, "10.0.40.0/24") && !strcontains(config, "0.0.0.0/0")
+    ])
+    error_message = "Only macbook-01's settings may route the Moonlight client, as a host route; no settings may route Home or everything."
   }
 }
 

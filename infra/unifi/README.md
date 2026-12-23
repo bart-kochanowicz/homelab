@@ -43,6 +43,7 @@ Inter-zone access is denied by default, with stateful replies and explicit servi
 exceptions. Admin has access to Servers, Management and gateway administration;
 remote administration uses `cavespace-wormhole` WireGuard (`10.0.100.0/24`),
 in the built-in VPN zone with scoped Admin permissions and split routing.
+Its only access to Home is SSH from named peers to the MoonlightOS client (Skylab).
 mDNS proxy is disabled.
 Home Assistant runs in
 Servers; IoT has no access to it without an explicit integration rule. Application endpoints are private.

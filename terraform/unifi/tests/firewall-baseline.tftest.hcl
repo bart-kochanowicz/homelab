@@ -291,6 +291,26 @@ run "admin_reaches_the_moonlight_client_only_over_ssh" {
   }
 }
 
+run "empty_address_lists_never_widen_a_rule" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([for rule in values(local.firewall_rules) : [
+      for ips in [try(rule.source.ips, ["any"]), try(rule.destination.ips, ["any"])] : length(ips) > 0
+    ]]))
+    error_message = "The firewall module matches any address when ips is empty; a rule whose address list can be empty must not exist while it is."
+  }
+}
+
+run "nothing_initiates_connections_to_vpn_peers" {
+  command = plan
+
+  assert {
+    condition     = [for name, rule in local.firewall_rules : name if rule.destination.zone == "vpn"] == ["vpn-internet-icmp-errors"]
+    error_message = "No network may open connections to WireGuard peers; only replies and related Internet ICMP errors reach them."
+  }
+}
+
 run "vpn_reaches_home_only_for_moonlight_client_ssh" {
   command = plan
 
@@ -622,11 +642,19 @@ run "vpn_keeps_builtin_membership_and_split_routes" {
   }
   assert {
     condition = (
-      local.vpn_client_routes == sort([
-        "10.0.70.0/24", "10.0.80.0/24", "10.0.90.0/24", "10.0.100.1/32", "192.168.1.1/32", "192.168.100.1/32"
-      ]) && !contains(keys(local.firewall_rules), "wireguard-handshake")
+      toset(keys(local.vpn_client_routes)) == toset(keys(local.vpn_peers)) &&
+      alltrue([for peer, routes in local.vpn_client_routes : routes == sort(concat(
+        ["10.0.70.0/24", "10.0.80.0/24", "10.0.90.0/24", "10.0.100.1/32", "192.168.1.1/32", "192.168.100.1/32"],
+        peer == "macbook-01" ? ["10.0.40.119/32"] : []
+      ))]) && !contains(keys(local.firewall_rules), "wireguard-handshake")
     )
-    error_message = "Split routes must exclude default/client routes; controller-owned WireGuard handshake rules must not be duplicated."
+    error_message = "Split routes must exclude default/client routes, and only macbook-01 may add the Moonlight client's host route; controller-owned WireGuard handshake rules must not be duplicated."
+  }
+  assert {
+    condition = toset([for peer, routes in local.vpn_client_routes : local.vpn_peers[peer].interface_ip
+      if contains(routes, "${local.dhcp_reservations["moonlightos"].ip}/32")
+    ]) == toset(try(local.vpn_firewall_rules.vpn-moonlightos-ssh.source.ips, []))
+    error_message = "The peers that route the Moonlight client must be exactly the peers its SSH rule admits."
   }
 }
 

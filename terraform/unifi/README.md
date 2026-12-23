@@ -130,9 +130,10 @@ The MoonlightOS kiosk (Lenovo M720q) uses its wired port, DHCP reservation
 reservation preserves its dynamic-pool address. It streams through the Sunshine
 rules above. Admin may reach it only on TCP `22` for SSH and Ansible, with
 stateful replies. The `macbook-01` WireGuard peer has the same SSH access
-(`vpn-moonlightos-ssh`); other peers have none, and ping is not forwarded. Client
-settings from Terraform leave Home out of `AllowedIPs`: add `10.0.40.119/32` on
-that device.
+(`vpn-moonlightos-ssh`); other peers have none, and ping is not forwarded.
+`local.vpn_moonlightos_ssh_peers` in `vpn.tf` lists the peers with this access. It sets
+both the rule's sources and the `/32` route in those peers' `AllowedIPs`. A shell on the
+client can connect onward to the rest of Home, so list only devices trusted with that.
 
 `ha-windowspc-wol` lets HA's worker send Wake-on-LAN magic packets (UDP `9`) to the
 Sunshine PC's reserved address, the only Servers-to-Admin allow rule; it has no
@@ -162,6 +163,10 @@ terraform output -json wireguard_clients | jq -r '."macbook-01"'
 ```
 
 Settings include the WAN endpoint; refresh them after server address changes.
+When only the routes change, edit `AllowedIPs` in the device's existing tunnel and
+reconnect; importing the output as a new tunnel would leave it without a `PrivateKey`.
+`AllowedIPs` only routes traffic, and the device's owner can change it; the firewall
+decides what a peer reaches.
 Test remote access from an external network with other VPNs disabled.
 
 ## Private inputs
