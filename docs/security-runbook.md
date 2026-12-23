@@ -1117,6 +1117,48 @@ close the issue without waiting a week. Only the `report` job may write issues;
 it reads the uploaded scan artifact and runs `scripts/scan_summary.py` and
 `scripts/scan-issue.sh`.
 
+## Outage alarm
+
+The email **Homelab is silent** means that Alertmanager's signals stopped reaching
+the [Cloudflare Worker](../terraform/modules/cloudflare/heartbeat/) for over five
+minutes. Assume that no other alert can reach you. A restart of the worker that
+takes longer also sends it. Check in this order, over the VPN when away:
+
+1. The VPN does not connect: the power, the router or the internet connection
+   failed.
+2. `kubectl get nodes` shows the worker `NotReady`: see whether its switch port has
+   link in UniFi, and compare with the
+   [2026-12-23 postmortem](postmortems/2026-12-23-worker-lost-dhcp-address.md).
+3. The nodes are `Ready`: check the pods in `monitoring`, and Alertmanager's log for
+   `external-heartbeat` errors.
+4. Everything works: look for a silence on Watchdog in Grafana, then at the logs of
+   the Worker `homelab-heartbeat` in the Cloudflare dashboard.
+
+**The alarm itself may be broken** when `AlertmanagerFailedToSendAlerts` or
+`AlertmanagerClusterFailedToSendAlerts` stays active for the `webhook` integration.
+One lost signal is enough to fire them, so after a short internet outage they clear
+by themselves within about 20 minutes. Otherwise find the reason in Alertmanager's
+log:
+
+| Reason | Repair |
+| --- | --- |
+| `The silence check is not running` | Check the Worker's cron trigger and logs. New triggers can take 15 minutes to start |
+| `The latest email was not accepted` | Find the error code in the Worker's logs, below |
+| `500` or another server error | The Worker failed, usually on its database. Read its logs |
+| `429` or error `1027` | The account used up its daily Worker requests. They return at midnight UTC |
+| A connection error | Alertmanager cannot reach the internet or the address is wrong |
+| `401` | The token in `alertmanager-email` differs from `HEARTBEAT_TOKEN` |
+
+`E_RECIPIENT_SUPPRESSED` means that Cloudflare stopped delivering to the address
+after a bounce or because an alarm was marked as spam. Remove it under **Email
+Service > Email Sending > Suppressions**. `E_RECIPIENT_NOT_ALLOWED` or
+`E_RECIPIENT_PLAN_RESTRICTED` means that the address is not confirmed; send the
+confirmation link again under **Email Routing > Destination addresses**. The Worker
+tries again within an hour.
+
+Setup, the trial alarm and token rotation are in the
+[monitoring guide](../system/monitoring/README.md#outage-alarm).
+
 ## Monitoring and credentials
 
 Prometheus collects metrics; Grafana provides dashboards and the Alertmanager

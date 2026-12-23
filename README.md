@@ -18,7 +18,7 @@ manages Houston, the Terraform and backup host.
 ## Local checks
 
 Install [Aqua](https://aquaproj.github.io/) for the pinned tools in
-[`aqua.yaml`](aqua.yaml). Install yamllint, SQLite, Docker and Node.js 22.12+
+[`aqua.yaml`](aqua.yaml). Install yamllint, SQLite, Docker and Node.js 22.13+
 separately; start Docker for the integration tests. Install the
 [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI at the version pinned
 by `OPENSPEC_VERSION` in the [`Makefile`](Makefile). Run from the repository root:

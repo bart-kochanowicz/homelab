@@ -123,10 +123,10 @@ within ten minutes of losing the worker, the power or the internet connection.
 
 | # | Action | Prevents or detects | Status |
 | --- | --- | --- | --- |
-| 1 | **External heartbeat.** Send Watchdog every minute to a service outside the house, such as Healthchecks.io, which notifies the phone after five minutes of silence. Keep the weekly email. The ping URL is a secret and belongs in the `alertmanager-email` SealedSecret | Detects any failure that silences the cluster | To do |
-| 2 | **Test the heartbeat.** Stop Alertmanager, time the notification, and repeat after changes to alert delivery | Proves that action 1 works | To do |
+| 1 | **External heartbeat.** Send Watchdog every minute to a Cloudflare Worker, which emails after five minutes of silence. Keep the weekly email. See [Outage alarm](../../system/monitoring/README.md#outage-alarm) | Detects any failure that silences the cluster | In the repository; needs the `cloudflare` apply and a resealed `alertmanager-email` |
+| 2 | **Test the heartbeat.** Run the trial alarm, time the email, and repeat after changes to alert delivery | Proves that action 1 works | To do, after action 1 |
 | 3 | **Tunnel notification.** Enable Cloudflare's tunnel health notification, if the account's plan offers it | Independent second signal | To do |
-| 4 | Admit DHCP replies from the router in `homelab-host-firewall`, with a regression test | Prevents this failure | Same pull request as this document; needs a manual `network-policies` sync |
+| 4 | Admit DHCP replies from the router in `homelab-host-firewall`, with a regression test | Prevents this failure | Done and synced on 2026-12-23; the real node is tested by action 6 |
 | 5 | Turn off automatic UniFi updates, or move them to a time when someone can react. Check both nodes afterwards | Prevents unattended network restarts | To do |
 | 6 | Verify action 4 with a planned link drop on the worker while someone is at the machine | Proves the fix on the real node | To do |
 | 7 | Add a way to power-cycle the worker remotely, for example a smart plug that does not depend on Home Assistant, with the BIOS set to start after power loss | Shortens repair | To do |

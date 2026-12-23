@@ -96,9 +96,8 @@ the matching Prometheus Operator CRDs before updating the monitoring application
 ## Email notifications
 
 Prometheus and Alertmanager run on the worker. If the worker, the power or the
-internet connection fails, no email leaves the house and nothing outside the
-cluster reports the silence. See the
-[2026-12-23 postmortem](../../docs/postmortems/2026-12-23-worker-lost-dhcp-address.md).
+internet connection fails, no email leaves the house. The
+[outage alarm](#outage-alarm) reports that silence from outside.
 
 Alertmanager uses Brevo SMTP with verified STARTTLS. Recipient addresses and SMTP
 credentials are stored together in the `alertmanager-email` SealedSecret.
@@ -116,3 +115,61 @@ its `argocd.argoproj.io/sync-wave: "-1"` annotation.
 
 Keep the local file mode `600`. Brevo deactivates SMTP keys after 90 days without
 a successful send, even when no expiration date is set.
+
+## Outage alarm
+
+Alertmanager posts Watchdog every minute to a
+[Cloudflare Worker](../../terraform/modules/cloudflare/heartbeat/). After five
+minutes without a signal the Worker emails the operator through Cloudflare, not
+Brevo, repeats the email daily and sends another when signals return. It sends a
+test email every seven days. What to do when an alarm arrives is in the
+[runbook](../../docs/security-runbook.md#outage-alarm).
+
+The route and receiver are part of the sealed `alertmanager.yaml`. The route comes
+first in `route.routes`; `continue` keeps the weekly delivery check working:
+
+```yaml
+- receiver: external-heartbeat
+  matchers: [alertname="Watchdog"]
+  group_by: [alertname]
+  group_wait: 0s
+  group_interval: 1m
+  # Below group_interval: equal values can skip every other signal.
+  repeat_interval: 30s
+  continue: true
+```
+
+```yaml
+- name: external-heartbeat
+  webhook_configs:
+    - url: https://homelab-heartbeat.<account-subdomain>.workers.dev/signal
+      # The end of Watchdog is not a sign of life.
+      send_resolved: false
+      max_alerts: 1
+      http_config:
+        authorization:
+          credentials: <HEARTBEAT_TOKEN>
+```
+
+The address is not a secret, but keep it out of the repository so that nobody
+uses up the Worker's daily request limit. `HEARTBEAT_TOKEN` is also an Actions
+secret of `homelab-automation`.
+
+The Worker answers `503` when it cannot send email or its own check stopped. That
+fires `AlertmanagerFailedToSendAlerts` for the `webhook` integration.
+
+**Trial alarm.** Repeat it after every change to alert delivery. A silence on
+Watchdog stops only the signals and the weekly check; other alerts keep working.
+Expect the alarm after about six minutes and the recovery email after fifteen:
+
+```bash
+kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 \
+  -c alertmanager -- amtool silence add alertname=Watchdog --duration=15m \
+  --author=operator --comment="Trial alarm" --alertmanager.url=http://localhost:9093
+```
+
+A longer silence on Watchdog raises an alarm too, so silence other alerts by name.
+
+**Rotate the token.** Set the new `HEARTBEAT_TOKEN` in `homelab-automation`,
+approve the `cloudflare` plan, then reseal `alertmanager-email` and sync
+`monitoring`. Signals fail between the two steps, so an alarm email is expected.

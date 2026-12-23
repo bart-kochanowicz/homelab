@@ -42,7 +42,8 @@ Tests are grouped under `networking/`, `backups/`, `logging/`, `monitoring/` and
 the Claude Code hooks as Claude Code does and checks that skills, subagents and
 OpenSpec are wired together. Terraform's native tests live under
 `terraform/unifi/tests/` and `terraform/cloudflare/tests/` and run through
-`make validate-terraform-tests`.
+`make validate-terraform-tests`. `heartbeat/` tests the outage alarm's Worker with
+Node.js: `make validate-worker`.
 
 ## VS Code
 

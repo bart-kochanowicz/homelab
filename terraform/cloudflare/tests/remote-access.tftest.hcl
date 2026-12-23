@@ -15,6 +15,8 @@ variables {
   # Required by the root, unused by the module under test.
   cloudflare_api_token  = "test"
   cloudflare_account_id = "test"
+  heartbeat_recipient   = "operator@example.com"
+  heartbeat_token       = "test"
 
   account_id         = "test-account"
   zone_id            = "0123456789abcdef0123456789abcdef"

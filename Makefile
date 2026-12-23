@@ -31,7 +31,7 @@ KUSTOMIZE_DIRS += system/sealed-secrets-web
 	validate-python format-python validate-shell validate-kustomize validate-helm validate-kubernetes validate-gateway-api \
 	validate-cert-manager validate-metallb validate-envoy-gateway validate-backups \
 	validate-security validate-terraform-tests validate-terraform-layout validate-workflows validate-monitoring \
-	validate-openspec check-openspec-archived image-inventory scan-images validate-dependencies $(PYTHON_TEST_TARGETS)
+	validate-openspec validate-worker check-openspec-archived image-inventory scan-images validate-dependencies $(PYTHON_TEST_TARGETS)
 
 default: system
 
@@ -40,10 +40,10 @@ system:
 
 validate: validate-tools validate-dependencies validate-python validate-format validate-yaml validate-shell \
 	validate-kustomize validate-helm validate-kubernetes validate-security \
-	validate-terraform-tests validate-workflows validate-monitoring validate-openspec
+	validate-terraform-tests validate-worker validate-workflows validate-monitoring validate-openspec
 
 validate-tools:
-	@for tool in terraform yamllint shellcheck kubectl helm kustomize kubeconform kube-linter trivy gitleaks uv yq jq curl amtool promtool sqlite3 restic docker openspec; do \
+	@for tool in terraform yamllint shellcheck kubectl helm kustomize kubeconform kube-linter trivy gitleaks uv yq jq curl amtool promtool sqlite3 restic docker node openspec; do \
 		command -v "$$tool" >/dev/null || { echo "missing required tool: $$tool"; exit 1; }; \
 	done
 
@@ -101,6 +101,9 @@ validate-format: validate-terraform-layout
 validate-terraform-tests: validate-format
 	terraform -chdir=terraform/unifi test -no-color
 	terraform -chdir=terraform/cloudflare test -no-color
+
+validate-worker:
+	node --test 'tests/heartbeat/*.test.mjs'
 
 validate-workflows: validate-gateway-api validate-metallb validate-envoy-gateway
 	$(MAKE) --no-print-directory --keep-going --jobs=$(PYTHON_TEST_JOBS) $(PYTHON_TEST_TARGETS)

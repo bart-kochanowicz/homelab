@@ -6,6 +6,21 @@ from .support import ROOT, MonitoringTestCase
 
 
 class MonitoringPlatformTests(MonitoringTestCase):
+    def test_failed_outage_alarm_signals_raise_an_alert(self):
+        # The outage alarm reports its own faults by failing Alertmanager's webhook.
+        expressions = [
+            rule["expr"]
+            for item in self.resources
+            if item["kind"] == "PrometheusRule"
+            for group in item["spec"]["groups"]
+            for rule in group["rules"]
+            if rule.get("alert") == "AlertmanagerFailedToSendAlerts"
+        ]
+        self.assertEqual(len(expressions), 1)
+        self.assertIn("alertmanager_notifications_failed_total", expressions[0])
+        # Every integration counts, so the webhook does too.
+        self.assertNotIn("integration", expressions[0])
+
     def test_control_plane_scraping_uses_rotating_service_account_tokens(self):
         prometheus = next(
             item for item in self.resources if item["kind"] == "Prometheus"
