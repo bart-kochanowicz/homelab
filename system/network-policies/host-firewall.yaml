@@ -6,6 +6,13 @@ spec:
   nodeSelector:
     matchLabels: {}
   ingress:
+    # DHCP replies from the router. A reply to a broadcast request matches no tracked
+    # connection, so a node that loses its address needs this to get it back.
+    - fromCIDR: [10.0.70.1/32]
+      toPorts:
+        - ports:
+            - port: '68'
+              protocol: UDP
     - fromCIDR: [10.0.70.10/32]
       toPorts:
         - ports:

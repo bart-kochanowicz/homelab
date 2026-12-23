@@ -23,6 +23,28 @@ class CiliumTests(GatewayTestCase):
             ],
         )
 
+    def test_nodes_admit_dhcp_replies_from_the_router(self):
+        policy = next(
+            item
+            for item in self.rendered("system-network-policies.yaml")
+            if item["kind"] == "CiliumClusterwideNetworkPolicy"
+            and item["metadata"]["name"] == "homelab-host-firewall"
+        )
+        self.assertEqual(policy["spec"]["nodeSelector"], {"matchLabels": {}})
+        self.assertEqual(
+            [
+                rule
+                for rule in policy["spec"]["ingress"]
+                if "10.0.70.1/32" in rule.get("fromCIDR", [])
+            ],
+            [
+                {
+                    "fromCIDR": ["10.0.70.1/32"],
+                    "toPorts": [{"ports": [{"port": "68", "protocol": "UDP"}]}],
+                }
+            ],
+        )
+
     def test_cilium_keeps_the_existing_dataplane_and_host_firewall(self):
         config = next(
             item

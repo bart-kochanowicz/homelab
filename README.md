@@ -68,6 +68,7 @@ your approval, a reviewed Terraform plan or a manual ArgoCD sync.
 | Configure Houston | [Ansible and host services](infra/ansible/README.md) |
 | Manage LANs, DNS, firewall and WAN | [UniFi configuration](terraform/unifi/README.md) · [Network layout](infra/unifi/README.md) |
 | Review security exceptions | [Exception register](docs/exception-register.md) |
+| Learn from past outages | [Postmortems](docs/postmortems/README.md) |
 
 ## Repository layout
 

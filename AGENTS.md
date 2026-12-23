@@ -1,7 +1,8 @@
 # Agent guide
 
 This repository declares the desired homelab state. Keep migration history,
-rollout stages and work logs out of tracked configuration and documentation.
+rollout stages and work logs out of tracked configuration and documentation,
+except incident postmortems in `docs/postmortems/`.
 Plans live in an OpenSpec change folder on their branch or in the ignored
 `thoughts/`. Document operational commands and non-obvious constraints.
 
