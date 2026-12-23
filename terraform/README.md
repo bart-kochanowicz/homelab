@@ -47,9 +47,9 @@ Garage has no native S3 locking. Houston's Terraform wrapper and local SSH
 sessions hold the [shared host lock](../infra/ansible/README.md#terraform-and-locking).
 Do not delete its lock file.
 
-Cloudflare DNS contains Brevo verification, DKIM and DMARC records for email.
-DKIM CNAMEs remain DNS-only. DMARC `p=none` collects reports without requesting
-rejection of unauthenticated messages. Private service names are managed in UniFi.
+Cloudflare DNS contains a DMARC record for email. Its policy `p=none` does not ask
+receivers to reject unauthenticated messages, and it requests no reports. Private
+service names are managed in UniFi.
 
 [The outage alarm](modules/cloudflare/heartbeat/) is a Worker with a D1 database and
 a cron trigger. Alertmanager reaches it at `workers.dev`, so it has no route in the
