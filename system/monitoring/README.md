@@ -99,8 +99,12 @@ Prometheus and Alertmanager run on the worker. If the worker, the power or the
 internet connection fails, no email leaves the house. The
 [outage alarm](#outage-alarm) reports that silence from outside.
 
-Alertmanager uses Brevo SMTP with verified STARTTLS. Recipient addresses and SMTP
-credentials are stored together in the `alertmanager-email` SealedSecret.
+Alertmanager sends through Cloudflare Email Service: `smtp.mx.cloudflare.net:465`
+with implicit TLS, user `api_token`. The password is the account API token
+`homelab-alertmanager-email`, which has only **Email Sending: Edit** and does not
+expire. Every recipient must be a verified destination address in Cloudflare; the
+free plan refuses others. Recipient addresses and SMTP credentials are stored
+together in the `alertmanager-email` SealedSecret.
 Operational alerts include recovery notifications. Watchdog sends a separate
 delivery check every seven days; ten-day notification retention preserves that interval.
 Email links open Grafana alert groups using the provisioned `Alertmanager` data source.
@@ -113,16 +117,21 @@ matching Alertmanager version's `amtool check-config`. Use
 Replace `system/monitoring/alertmanager-email-sealed-secret.yaml` and preserve
 its `argocd.argoproj.io/sync-wave: "-1"` annotation.
 
-Keep the local file mode `600`. Brevo deactivates SMTP keys after 90 days without
-a successful send, even when no expiration date is set.
+Keep the local file mode `600`. To rotate the token, roll it under **Manage account >
+Account API tokens** in Cloudflare and reseal at once: the old value stops working
+immediately.
+
+The outage alarm uses the same provider. If Cloudflare stops sending email for the
+account, neither path can report it: the weekly emails stop, and Grafana shows
+`AlertmanagerFailedToSendAlerts`.
 
 ## Outage alarm
 
 Alertmanager posts Watchdog every minute to a
 [Cloudflare Worker](../../terraform/modules/cloudflare/heartbeat/). After five
-minutes without a signal the Worker emails the operator through Cloudflare, not
-Brevo, repeats the email daily and sends another when signals return. It sends a
-test email every seven days. What to do when an alarm arrives is in the
+minutes without a signal the Worker emails the operator, repeats the email daily and
+sends another when signals return. It sends a test email every seven days. What to
+do when an alarm arrives is in the
 [runbook](../../docs/security-runbook.md#outage-alarm).
 
 The route and receiver are part of the sealed `alertmanager.yaml`. The route comes

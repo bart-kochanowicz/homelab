@@ -1162,7 +1162,7 @@ Setup, the trial alarm and token rotation are in the
 ## Monitoring and credentials
 
 Prometheus collects metrics; Grafana provides dashboards and the Alertmanager
-view. [Email notifications](../system/monitoring/README.md) use Brevo for incident,
+view. [Email notifications](../system/monitoring/README.md) use Cloudflare for incident,
 recovery and weekly delivery-check messages. K8up backup alerts cover failures,
 missing successes, daily copies older than 36 hours and weekly Crafty panel
 copies older than eight days. [Minecraft backup alerts](../system/logging/README.md)

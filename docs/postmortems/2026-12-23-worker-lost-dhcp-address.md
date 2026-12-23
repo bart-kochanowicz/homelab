@@ -123,8 +123,8 @@ within ten minutes of losing the worker, the power or the internet connection.
 
 | # | Action | Prevents or detects | Status |
 | --- | --- | --- | --- |
-| 1 | **External heartbeat.** Send Watchdog every minute to a Cloudflare Worker, which emails after five minutes of silence. Keep the weekly email. See [Outage alarm](../../system/monitoring/README.md#outage-alarm) | Detects any failure that silences the cluster | In the repository; needs the `cloudflare` apply and a resealed `alertmanager-email` |
-| 2 | **Test the heartbeat.** Run the trial alarm, time the email, and repeat after changes to alert delivery | Proves that action 1 works | To do, after action 1 |
+| 1 | **External heartbeat.** Send Watchdog every minute to a Cloudflare Worker, which emails after five minutes of silence. Keep the weekly email. See [Outage alarm](../../system/monitoring/README.md#outage-alarm) | Detects any failure that silences the cluster | Done on 2026-12-23 |
+| 2 | **Test the heartbeat.** Run the trial alarm, time the email, and repeat after changes to alert delivery | Proves that action 1 works | Done on 2026-12-23: the alarm email arrived about six minutes after the signals stopped |
 | 3 | **Tunnel notification.** Enable Cloudflare's tunnel health notification, if the account's plan offers it | Independent second signal | To do |
 | 4 | Admit DHCP replies from the router in `homelab-host-firewall`, with a regression test | Prevents this failure | Done and synced on 2026-12-23; the real node is tested by action 6 |
 | 5 | Turn off automatic UniFi updates, or move them to a time when someone can react. Check both nodes afterwards | Prevents unattended network restarts | To do |
