@@ -279,7 +279,7 @@ run "admin_reaches_the_moonlight_client_only_over_ssh" {
       local.private_dns_records["moonlightos"].address == local.dhcp_reservations["moonlightos"].ip &&
       toset([for name, rule in local.firewall_rules : name
         if contains(try(rule.source.ips, []), "10.0.40.119") || contains(try(rule.destination.ips, []), "10.0.40.119")
-      ]) == toset(["admin-moonlightos-ssh"]) &&
+      ]) == toset(["admin-moonlightos-ssh", "vpn-moonlightos-ssh"]) &&
       local.firewall_rules.admin-moonlightos-ssh.source == { zone = "apollo" } &&
       local.firewall_rules.admin-moonlightos-ssh.destination == { zone = "orbit", ips = ["10.0.40.119"], ports = "22" } &&
       local.firewall_rules.admin-moonlightos-ssh.protocol == "tcp" &&
@@ -287,7 +287,26 @@ run "admin_reaches_the_moonlight_client_only_over_ssh" {
       try(local.firewall_rules.admin-moonlightos-ssh.reply, true) &&
       try(local.firewall_rules.admin-moonlightos-ssh.track_state, true)
     )
-    error_message = "Admin may initiate only TCP 22 to the reserved Moonlight client in Home, with stateful replies."
+    error_message = "Only Admin and the macbook-01 VPN rule may name the reserved Moonlight client in Home; Admin may initiate only TCP 22, with stateful replies."
+  }
+}
+
+run "vpn_reaches_home_only_for_moonlight_client_ssh" {
+  command = plan
+
+  assert {
+    condition = (
+      toset([for name, rule in local.firewall_rules : name
+        if rule.source.zone == "vpn" && rule.destination.zone == "orbit"
+      ]) == toset(["vpn-moonlightos-ssh"]) &&
+      local.vpn_firewall_rules.vpn-moonlightos-ssh.source == { zone = "vpn", ips = ["10.0.100.10"] } &&
+      local.vpn_firewall_rules.vpn-moonlightos-ssh.destination == { zone = "orbit", ips = ["10.0.40.119"], ports = "22" } &&
+      local.vpn_firewall_rules.vpn-moonlightos-ssh.protocol == "tcp" &&
+      local.vpn_firewall_rules.vpn-moonlightos-ssh.ip_version == "IPV4" &&
+      try(local.vpn_firewall_rules.vpn-moonlightos-ssh.reply, true) &&
+      try(local.vpn_firewall_rules.vpn-moonlightos-ssh.track_state, true)
+    )
+    error_message = "WireGuard may reach Home only from the macbook-01 peer, on TCP 22 of the reserved Moonlight client, with stateful replies."
   }
 }
 
@@ -693,11 +712,11 @@ run "vpn_permissions_require_admin_pool" {
   command = plan
   assert {
     condition = (
-      length(local.vpn_firewall_rules) == 7 &&
-      alltrue([for rule in values(local.vpn_firewall_rules) :
+      length(local.vpn_firewall_rules) == 8 &&
+      alltrue([for name, rule in local.vpn_firewall_rules :
         rule.source.zone == "vpn" && rule.source.ips == ["10.0.100.0/24"] && rule.ip_version == "IPV4" &&
         contains(["apollo", "launchpad", "mission-control", "gateway", "external"], rule.destination.zone)
-        if rule.source.zone == "vpn"
+        if rule.source.zone == "vpn" && name != "vpn-moonlightos-ssh"
       ]) &&
       local.vpn_firewall_rules.vpn-servers.destination.zone == "launchpad" &&
       local.vpn_firewall_rules.vpn-management.destination.zone == "mission-control" &&
@@ -708,7 +727,7 @@ run "vpn_permissions_require_admin_pool" {
       local.vpn_firewall_rules.vpn-internet-icmp-errors.states == ["RELATED"] &&
       !local.vpn_firewall_rules.vpn-internet-icmp-errors.reply
     )
-    error_message = "Only the administrative VPN pool may reach Admin destinations; other private client networks remain excluded."
+    error_message = "Only the administrative VPN pool may reach Admin destinations; other private client networks remain excluded, except SSH from macbook-01 to the Moonlight client."
   }
 }
 
