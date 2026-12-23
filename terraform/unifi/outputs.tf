@@ -47,7 +47,7 @@ output "wireguard_clients" {
       [Peer]
       PublicKey = ${module.vpn.server_public_key}
       Endpoint = ${module.vpn.endpoint}
-      AllowedIPs = ${join(", ", local.vpn_client_routes)}
+      AllowedIPs = ${join(", ", local.vpn_client_routes[key])}
       PersistentKeepalive = 25
     EOT
   }

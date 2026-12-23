@@ -16,6 +16,7 @@ other files refer to the device only through that key:
 | `variables.tf` | exact key set and error message in the `infrastructure_macs` validation |
 | `dns.tf` | `local.private_dns_records`, `address = local.dhcp_reservations["<key>"].ip` |
 | `firewall.tf` | rule `source`/`destination` `zone` and `ips` |
+| `vpn.tf` | `moonlightos` only: SSH rule destination and the `/32` route in client settings |
 | `terraform.tfvars.example` | placeholder MAC |
 | `tests/authentication.tftest.hcl` | `override_resource`, three MAC maps, sensitivity assertion |
 | `tests/firewall-baseline.tftest.hcl` | `override_resource`, MAC map, exact `private_dns_records` map, per-device runs, `least_privilege_access_matrix` |
@@ -60,6 +61,8 @@ Repeat it at the end; only intended hits may remain.
 - New adapter (new MAC): replace the MAC in the tfvars file and the secret, or add a
   new key and retire the old one with the steps below.
 - Renew the device's DHCP lease after apply.
+- A new address for `moonlightos` changes `AllowedIPs` for the peers in
+  `local.vpn_moonlightos_ssh_peers`; ask the user to edit it in those devices' tunnels.
 
 ## Remove
 

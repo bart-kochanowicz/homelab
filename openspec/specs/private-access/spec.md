@@ -4,7 +4,9 @@
 Homelab endpoints stay on private networks. Clients reach applications
 only through UniFi private DNS and the Envoy private gateways, from the VLANs
 and VPN that each gateway allows. Home Assistant's remote hostname is the only
-exception, under the `home-assistant-remote-access` capability.
+exception, under the `home-assistant-remote-access` capability. Skylab, a
+standalone host outside the cluster, is administered over SSH from Admin and
+named WireGuard peers.
 
 ## Requirements
 
@@ -110,3 +112,69 @@ networks, plus the narrow exceptions its SecurityPolicy names.
 #### Scenario: Houston opens another admin hostname
 - **WHEN** Houston requests any Admin gateway hostname other than Crafty
 - **THEN** the gateway denies the request
+
+### Requirement: Scoped WireGuard access to Skylab
+Skylab is the standalone host behind the `moonlightos` DHCP reservation. The
+router SHALL admit WireGuard into the Home network only from peers granted SSH to
+Skylab, and only to TCP `22` at Skylab's reserved address, with stateful replies.
+Every other peer, port and Home device SHALL stay denied.
+
+#### Scenario: Granted peer
+- **WHEN** a WireGuard peer with the grant connects to Skylab's reserved address on TCP `22`
+- **THEN** the router allows the connection and its replies
+
+#### Scenario: Peer without the grant
+- **WHEN** another WireGuard peer connects to Skylab on TCP `22`
+- **THEN** the router drops the connection
+
+#### Scenario: Another port on Skylab
+- **WHEN** a granted peer connects to Skylab on any port other than TCP `22`
+- **THEN** the router drops the connection
+
+#### Scenario: Another Home device
+- **WHEN** a WireGuard peer routes the Home subnet into its tunnel and connects to another Home device
+- **THEN** the router drops the connection, whatever the peer's `AllowedIPs` contain
+
+#### Scenario: Connection from Home to a peer
+- **WHEN** Skylab or another Home device opens a new connection to a WireGuard peer
+- **THEN** the router drops the connection
+
+#### Scenario: Last grant removed
+- **WHEN** a change leaves no peer with the grant
+- **THEN** no rule allows WireGuard into the Home network
+
+### Requirement: Split-tunnel client routes
+Generated WireGuard client settings SHALL route only homelab destinations, never a
+default route or the Home subnet. Settings of a peer granted SSH to Skylab SHALL
+include one host route to Skylab, taken from its DHCP reservation. Settings of
+other peers SHALL NOT include it.
+
+#### Scenario: Settings of a granted peer
+- **WHEN** Terraform renders the settings of a peer granted SSH to Skylab
+- **THEN** `AllowedIPs` contains Skylab's reserved address with a `/32` prefix and the routes every peer has
+- **AND** it contains neither `10.0.40.0/24` nor `0.0.0.0/0`
+
+#### Scenario: Settings of another peer
+- **WHEN** Terraform renders the settings of a peer without the grant
+- **THEN** `AllowedIPs` contains no Home address
+
+#### Scenario: Skylab's reservation changes
+- **WHEN** a change gives Skylab's reservation another address
+- **THEN** the generated route and the firewall destination follow it without a second edit
+
+#### Scenario: Device keys
+- **WHEN** Terraform renders client settings
+- **THEN** they contain no private key, so the device keeps its own
+
+### Requirement: Private Skylab administration
+Skylab SHALL have no public DNS record, Cloudflare Tunnel route or WAN port
+forward for SSH or any other service. A service on Skylab without its own scoped
+router rule SHALL be reachable from WireGuard only through an SSH session.
+
+#### Scenario: Public request
+- **WHEN** a client on the internet resolves Skylab's name or connects to the WAN address on TCP `22`
+- **THEN** no public record or forwarded port leads to Skylab
+
+#### Scenario: Service without a router rule
+- **WHEN** T3 Code or another service listens on Skylab and no router rule names its port
+- **THEN** a granted WireGuard peer reaches it only through SSH port forwarding
