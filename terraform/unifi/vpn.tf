@@ -44,6 +44,13 @@ locals {
       }
     },
     {
+      vpn-moonlightos-ssh = {
+        description = "SSH from the administrator's MacBook to the Moonlight client."
+        protocol    = "tcp"
+        ip_version  = "IPV4"
+        source      = { zone = "vpn", ips = [local.vpn_peers["macbook-01"].interface_ip] }
+        destination = { zone = local.dhcp_reservations["moonlightos"].network, ips = [local.dhcp_reservations["moonlightos"].ip], ports = "22" }
+      }
       vpn-internet-icmp-errors = {
         description = "Internet ICMP errors related to tracked administrative VPN connections."
         protocol    = "icmp"

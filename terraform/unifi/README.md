@@ -129,7 +129,10 @@ The MoonlightOS kiosk (Lenovo M720q) uses its wired port, DHCP reservation
 `10.0.40.119` and private DNS name `moonlightos.thecavespace.net` in Home. The
 reservation preserves its dynamic-pool address. It streams through the Sunshine
 rules above. Admin may reach it only on TCP `22` for SSH and Ansible, with
-stateful replies; ping is not forwarded and WireGuard clients cannot reach it.
+stateful replies. The `macbook-01` WireGuard peer has the same SSH access
+(`vpn-moonlightos-ssh`); other peers have none, and ping is not forwarded. Client
+settings from Terraform leave Home out of `AllowedIPs`: add `10.0.40.119/32` on
+that device.
 
 `ha-windowspc-wol` lets HA's worker send Wake-on-LAN magic packets (UDP `9`) to the
 Sunshine PC's reserved address, the only Servers-to-Admin allow rule; it has no
