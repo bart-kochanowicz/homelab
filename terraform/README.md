@@ -2,7 +2,7 @@
 
 | Root | Resources | Garage state key |
 | --- | --- | --- |
-| [cloudflare](cloudflare/) | Private R2 state backups, Brevo DNS and Home Assistant's remote access | `prod/homelab/terraform.tfstate` |
+| [cloudflare](cloudflare/) | Private R2 state backups, email DNS, Home Assistant's remote access and the outage alarm | `prod/homelab/terraform.tfstate` |
 | [unifi](unifi/) | LANs, Wi-Fi, ports, DNS, firewall and VPN | `prod/unifi/terraform.tfstate` |
 | [crafty](crafty/) | Minecraft server API configuration | `prod/crafty/terraform.tfstate` |
 
@@ -50,6 +50,14 @@ Do not delete its lock file.
 Cloudflare DNS contains Brevo verification, DKIM and DMARC records for email.
 DKIM CNAMEs remain DNS-only. DMARC `p=none` collects reports without requesting
 rejection of unauthenticated messages. Private service names are managed in UniFi.
+
+[The outage alarm](modules/cloudflare/heartbeat/) is a Worker with a D1 database and
+a cron trigger. Alertmanager reaches it at `workers.dev`, so it has no route in the
+zone. It sends from `alarm@thecavespace.net`: Cloudflare creates and locks the MX,
+SPF and DKIM records under `cf-bounce` itself, so they are not in `dns.tf`. The
+recipient must open Cloudflare's confirmation link once after the first apply.
+Operation is described in the
+[monitoring guide](../system/monitoring/README.md#outage-alarm).
 
 `ha-remote.thecavespace.net` is the only proxied record: it leads through a
 Cloudflare Tunnel to Home Assistant, for devices with an enrolled client

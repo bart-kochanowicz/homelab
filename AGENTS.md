@@ -11,7 +11,8 @@ Plans live in an OpenSpec change folder on their branch or in the ignored
 - `apps/`: Kubernetes applications registered through the ArgoCD ApplicationSet.
 - `system/`: platform manifests, Helm charts, and local ArgoCD bootstrap.
 - `talos/patches/`: Talos CNI configuration; generated machine configs are ignored.
-- `terraform/cloudflare/`: Cloudflare R2, DNS and remote access; `terraform/unifi/`: UniFi LAN configuration.
+- `terraform/cloudflare/`: Cloudflare R2, DNS, remote access and the outage
+  alarm; `terraform/unifi/`: UniFi LAN configuration.
 - `terraform/modules/`: reusable Terraform modules; shared backend settings and
   operational guides live directly in `terraform/`.
 - `infra/ansible/`: Houston's Garage backend, Terraform CLI, and private runner.
