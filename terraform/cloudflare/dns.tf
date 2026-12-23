@@ -12,38 +12,11 @@ data "cloudflare_zones" "cavespace" {
   }
 }
 
-locals {
-  brevo_dns_records = {
-    verification = {
-      name    = "thecavespace.net"
-      type    = "TXT"
-      content = "brevo-code:3ef18543a32b89847d49e485fa3526a1"
-    }
-    dkim_1 = {
-      name    = "brevo1._domainkey.thecavespace.net"
-      type    = "CNAME"
-      content = "b1.thecavespace-net.dkim.brevo.com"
-    }
-    dkim_2 = {
-      name    = "brevo2._domainkey.thecavespace.net"
-      type    = "CNAME"
-      content = "b2.thecavespace-net.dkim.brevo.com"
-    }
-    dmarc = {
-      name    = "_dmarc.thecavespace.net"
-      type    = "TXT"
-      content = "v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com"
-    }
-  }
-}
-
-resource "cloudflare_dns_record" "brevo" {
-  for_each = local.brevo_dns_records
-
+resource "cloudflare_dns_record" "dmarc" {
   zone_id = one(data.cloudflare_zones.cavespace.result).id
-  name    = each.value.name
-  type    = each.value.type
-  content = each.value.content
+  name    = "_dmarc.thecavespace.net"
+  type    = "TXT"
+  content = "v=DMARC1; p=none"
   ttl     = 300
   proxied = false
 }
