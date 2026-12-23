@@ -82,6 +82,14 @@ and Cilium verdicts, in that order. Use fresh connections when checking policy
 changes. Host `PolicyAuditMode` logs verdicts without enforcing drops and resets
 when the Cilium agent restarts. Finish the policy review before restarting agents.
 
+Both nodes get their addresses by DHCP, and `homelab-host-firewall` admits the
+router's replies on UDP `68`. Without that rule the host firewall drops the replies,
+and a node whose link drops may not get its address back: it stays `NotReady` and
+does not answer ping, while its UniFi port still has link. A policy sync cannot
+reach a node in that state; reboot it. See the
+[2026-12-23 postmortem](postmortems/2026-12-23-worker-lost-dhcp-address.md) for a
+remote repair.
+
 Cilium runs with `allow-localhost: policy`, so traffic from a node's own network
 stack reaches a pod only where a policy admits the `host` entity. That covers
 Home Assistant on the worker and the kubelet alike. Each pod with an ingress

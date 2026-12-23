@@ -95,6 +95,11 @@ the matching Prometheus Operator CRDs before updating the monitoring application
 
 ## Email notifications
 
+Prometheus and Alertmanager run on the worker. If the worker, the power or the
+internet connection fails, no email leaves the house and nothing outside the
+cluster reports the silence. See the
+[2026-12-23 postmortem](../../docs/postmortems/2026-12-23-worker-lost-dhcp-address.md).
+
 Alertmanager uses Brevo SMTP with verified STARTTLS. Recipient addresses and SMTP
 credentials are stored together in the `alertmanager-email` SealedSecret.
 Operational alerts include recovery notifications. Watchdog sends a separate
