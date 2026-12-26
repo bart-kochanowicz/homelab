@@ -2,6 +2,9 @@ SHELL := /bin/bash
 
 PYTHON_TEST_JOBS ?= 3
 IMAGE_SCAN_RETRY_DELAYS ?= 5 15 45
+# Stop retrying this many seconds into the scan, so that stalled downloads leave
+# time to attempt every image before the workflow's timeout.
+IMAGE_SCAN_RETRY_WINDOW ?= 900
 OPENSPEC_VERSION := 2.0.0
 export OPENSPEC_TELEMETRY := 0
 export OPENSPEC_NO_UPDATE_CHECK := 1
@@ -291,6 +294,7 @@ scan-images: image-inventory
 	scan_with_retries() { \
 		for delay in $(IMAGE_SCAN_RETRY_DELAYS); do \
 			if scan; then return 0; fi; \
+			if [[ $$SECONDS -ge $(IMAGE_SCAN_RETRY_WINDOW) ]]; then return 1; fi; \
 			printf 'Retrying in %ss: %s\n' "$$delay" "$$image" >&2; \
 			sleep "$$delay"; \
 		done; \

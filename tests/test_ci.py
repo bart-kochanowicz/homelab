@@ -204,7 +204,7 @@ class ImageScanTests(unittest.TestCase):
         trivy.chmod(0o755)
 
     def scan(
-        self, failures: dict[str, int], critical: str = ""
+        self, failures: dict[str, int], critical: str = "", window: int = 900
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
@@ -212,6 +212,7 @@ class ImageScanTests(unittest.TestCase):
                 "--old-file=image-inventory",
                 "scan-images",
                 "IMAGE_SCAN_RETRY_DELAYS=0 0",
+                f"IMAGE_SCAN_RETRY_WINDOW={window}",
             ],
             cwd=self.root,
             env=os.environ
@@ -239,6 +240,12 @@ class ImageScanTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.scans(), ["first", "second", "second", "second", "third"])
         self.assertIn("Scan failed: second", result.stderr)
+
+    def test_every_image_is_attempted_once_the_retry_window_has_passed(self):
+        result = self.scan({"first": 1, "second": 1}, window=0)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.scans(), ["first", "second", "third"])
+        self.assertIn("Scan failed: first", result.stderr)
 
     def test_critical_findings_fail_without_a_retry(self):
         result = self.scan({}, critical="second")
