@@ -17,6 +17,8 @@ data:
 {{ .Files.Get "minecraft-rules.yaml" | indent 4 }}
   talos-backup.yaml: |
 {{ .Files.Get "talos-backup-rules.yaml" | indent 4 }}
+  actions-runner.yaml: |
+{{ .Files.Get "runner-rules.yaml" | indent 4 }}
 ---
 apiVersion: v1
 kind: ConfigMap

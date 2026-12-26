@@ -111,7 +111,8 @@ runner's online status in GitHub if registration is incomplete.
 GitHub rejects outdated runners; [update within 63 days](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners)
 of a newer release. After that the service exits cleanly, so systemd does not
 restart it, Terraform jobs stay queued and the journal says
-`Runner version ... is deprecated and cannot receive messages`. Check the
+`Runner version ... is deprecated and cannot receive messages`.
+[`ActionsRunnerOffline`](../../system/logging/README.md) then sends an email. Check the
 installed version's `runtime_deprecates_at`:
 
 ```bash
