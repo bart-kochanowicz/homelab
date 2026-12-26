@@ -24,9 +24,10 @@ Plans live in an OpenSpec change folder on their branch or in the ignored
   subagents; `REVIEW.md` is the review policy.
 
 Worktrees share the main checkout's ignored local files listed in
-`.worktreeinclude`. `scripts/worktree-env.sh` links them; T3 runs it
-when it creates a worktree. Run it manually in older worktrees, and add new
-local inputs to `.worktreeinclude`.
+`.worktreeinclude`. Before other work in a new worktree, run
+`scripts/worktree-env.sh` to link them; it is safe to repeat. Without the links,
+private inputs look missing although the main checkout has them. Add new local
+inputs to `.worktreeinclude`.
 
 ## Checks
 
