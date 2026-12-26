@@ -12,6 +12,7 @@ Terraform configures the UCG-Fiber LANs and adopted switches/AP. See the
 | [wifi.tf](wifi.tf) | SSIDs, security and VLANs |
 | [firewall.tf](firewall.tf) | Trust zones and allowed traffic |
 | [vpn.tf](vpn.tf) | WireGuard server and peers |
+| [settings.tf](settings.tf) | Site settings |
 
 ## LANs and ports
 
@@ -48,6 +49,13 @@ is unmanaged.
 Admin access to the coordinator; its verified address and service ports need
 explicit firewall rules. Power the dongle separately if the switch has no PoE;
 USB power from the worker retains a worker-power dependency.
+
+## Firmware updates
+
+Automatic device updates are off: a switch restart disconnects both cluster nodes.
+Update devices by hand in UniFi while someone is at the worker, then check that both
+nodes are `Ready`. The gateway's own UniFi OS and application updates have separate
+settings in the console, outside Terraform.
 
 ## Wi-Fi and DNS
 

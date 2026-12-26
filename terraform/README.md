@@ -3,7 +3,7 @@
 | Root | Resources | Garage state key |
 | --- | --- | --- |
 | [cloudflare](cloudflare/) | Private R2 state backups, email DNS, Home Assistant's remote access and the outage alarm | `prod/homelab/terraform.tfstate` |
-| [unifi](unifi/) | LANs, Wi-Fi, ports, DNS, firewall and VPN | `prod/unifi/terraform.tfstate` |
+| [unifi](unifi/) | LANs, Wi-Fi, ports, DNS, firewall, VPN and site settings | `prod/unifi/terraform.tfstate` |
 | [crafty](crafty/) | Minecraft server API configuration | `prod/crafty/terraform.tfstate` |
 
 Deployable roots live in `terraform/<name>/`; shared modules live in `modules/`.
