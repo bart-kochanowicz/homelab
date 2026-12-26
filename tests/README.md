@@ -45,6 +45,26 @@ OpenSpec are wired together. Terraform's native tests live under
 `make validate-terraform-tests`. `heartbeat/` tests the outage alarm's Worker with
 Node.js: `make validate-worker`.
 
+## Downloaded CRDs and schemas
+
+`scripts/validation-downloads.sh` downloads the Gateway API and MetalLB CRDs and
+the Kubernetes JSON schemas used by kubeconform. A failed download is retried five
+times over about two and a half minutes, then validation fails. Stalled downloads
+are stopped and retried too, which takes longer. Results are kept in
+`.cache/downloads` and reused while their pinned version and content match; CI
+caches the directory too. `make validation-downloads` fetches them without validating.
+
+To update the CRDs, change the version in `system/gateway-api-crds/kustomization.yaml`
+or `system/metallb-crds/kustomization.yaml`; the next run downloads it.
+
+kubeconform skips kinds that have no schema, so update the schemas before
+upgrading Kubernetes or using a newer API. Set `SCHEMAS_COMMIT` in the script to
+the current upstream commit:
+
+```bash
+git ls-remote https://github.com/yannh/kubernetes-json-schema refs/heads/master
+```
+
 ## VS Code
 
 Install the workspace's recommended Python, Pylance and Ruff extensions, then

@@ -1,6 +1,8 @@
 """Check parallel CI setup, test discovery and failure reporting."""
 
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -167,3 +169,335 @@ class ToolInstallationTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertTrue({"aqua", "yamllint", "sqlite-update"} <= set(executed))
                 self.assertEqual("sqlite-install" in executed, tool != "sqlite-update")
+
+
+class ValidationDownloadTests(unittest.TestCase):
+    """Downloads are retried, checked on every use, and never become a skip."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="homelab-ci-downloads-")
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.script = self.root / "scripts/validation-downloads.sh"
+        self.script.parent.mkdir()
+        shutil.copy(ROOT / "scripts/validation-downloads.sh", self.script)
+        (self.root / "crds").mkdir()
+        (self.root / "crds/kustomization.yaml").write_text("resources: [v1]\n")
+        (self.root / "tmp").mkdir()
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        self.environment = {
+            name: value
+            for name, value in os.environ.items()
+            if not name.startswith("GIT_")
+        } | {
+            "PATH": str(self.bin) + os.pathsep + os.environ["PATH"],
+            "TMPDIR": str(self.root / "tmp"),
+            "VALIDATION_RETRY_DELAYS": "0 0",
+        }
+        self.git = shutil.which("git")
+        # Both stubs count downloads and fail the first TEST_FAILURES of them.
+        self.stub(
+            "kustomize",
+            """
+            if sys.argv[1] == "version":
+                sys.exit(print("v5"))
+            output = Path(sys.argv[sys.argv.index("--output") + 1])
+            output.write_text("incomplete")
+            if "TEST_HANG" in os.environ:
+                try:
+                    attempt()
+                except SystemExit:
+                    time.sleep(60)
+            else:
+                attempt()
+            output.write_text(Path("crds/kustomization.yaml").read_text())
+            """,
+        )
+        self.stub(
+            "git",
+            f"""
+            if "fetch" in sys.argv:
+                attempt()
+            os.execv({self.git!r}, ["git", *sys.argv[1:]])
+            """,
+        )
+
+    def stub(self, name: str, body: str):
+        tool = self.bin / name
+        tool.write_text(
+            f"#!{sys.executable}\n"
+            + textwrap.dedent("""\
+                import json, os, sys, time
+                from pathlib import Path
+
+                def attempt():
+                    log = Path("downloads")
+                    with log.open("a") as file:
+                        file.write("x")
+                    if len(log.read_text()) <= int(os.environ["TEST_FAILURES"]):
+                        sys.exit("503 Service Unavailable")
+                """)
+            + textwrap.dedent(body)
+        )
+        tool.chmod(0o755)
+
+    def run_command(
+        self, *command: str, failures: int = 0, **environment: str
+    ) -> subprocess.CompletedProcess[str]:
+        """Run with a fresh download count, kept in self.downloads."""
+        log = self.root / "downloads"
+        log.write_text("")
+        result = subprocess.run(
+            command,
+            cwd=self.root,
+            env=self.environment | {"TEST_FAILURES": str(failures)} | environment,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.downloads = len(log.read_text())
+        return result
+
+    def download(
+        self, *arguments: str, failures: int = 0, **environment: str
+    ) -> subprocess.CompletedProcess[str]:
+        return self.run_command(
+            str(self.script), *arguments, failures=failures, **environment
+        )
+
+    def path(self, result: subprocess.CompletedProcess[str]) -> Path:
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return self.root / result.stdout.strip()
+
+    def upstream(self, directory: Path) -> str:
+        """Point the script at a local schema repository and return its commit."""
+        schemas = directory / "master-standalone-strict"
+        schemas.mkdir(parents=True)
+        (schemas / "pod-v1.json").write_text("{}")
+        (schemas / "secret-v1.json").write_text("{}")
+        (directory / "unrelated").touch()
+        commit = ""
+        for arguments in (
+            ["init", "--quiet"],
+            ["config", "uploadpack.allowFilter", "true"],
+            ["config", "commit.gpgsign", "false"],
+            ["config", "user.name", "test"],
+            ["config", "user.email", "test@example.com"],
+            ["add", "."],
+            ["commit", "--quiet", "--message", "schemas"],
+            ["rev-parse", "HEAD"],
+        ):
+            assert self.git
+            commit = subprocess.run(
+                [self.git, *arguments],
+                cwd=directory,
+                env=self.environment,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+        self.pin("REPOSITORY", f"file://{directory}")
+        self.pin("COMMIT", commit)
+        return commit
+
+    def pin(self, name: str, value: str):
+        text, count = re.subn(
+            rf"(?m)^SCHEMAS_{name}=.*",
+            f"SCHEMAS_{name}={value}",
+            self.script.read_text(),
+        )
+        self.assertEqual(count, 1)
+        self.script.write_text(text)
+
+    def test_crds_survive_a_brief_outage_and_are_downloaded_once(self):
+        first = self.download("crds", "crds", failures=2)
+        self.assertEqual(self.path(first).read_text(), "resources: [v1]\n")
+        self.assertEqual(self.downloads, 3)
+
+        again = self.download("crds", "crds", failures=99)
+        self.assertEqual(self.path(again), self.path(first))
+        self.assertEqual(self.downloads, 0)
+
+    def test_a_stalled_crd_download_is_stopped_and_retried(self):
+        result = self.download(
+            "crds", "crds", failures=1, TEST_HANG="1", VALIDATION_BUILD_TIMEOUT="1"
+        )
+        self.assertEqual(self.path(result).read_text(), "resources: [v1]\n")
+        self.assertEqual(self.downloads, 2)
+
+    def test_changed_crds_are_downloaded_again(self):
+        self.path(self.download("crds", "crds"))
+        (self.root / "crds/kustomization.yaml").write_text("resources: [v2]\n")
+        rendered = self.path(self.download("crds", "crds"))
+        self.assertEqual(rendered.read_text(), "resources: [v2]\n")
+
+    def test_crds_that_never_download_fail_every_run(self):
+        for _ in range(2):
+            result = self.download("crds", "crds", failures=99)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("503 Service Unavailable", result.stderr)
+            self.assertEqual(self.downloads, 3)
+
+    def test_truncated_crds_are_downloaded_again(self):
+        rendered = self.path(self.download("crds", "crds"))
+        rendered.write_text("resources:")
+        self.assertNotEqual(self.download("crds", "crds", failures=99).returncode, 0)
+        self.path(self.download("crds", "crds"))
+        self.assertEqual(rendered.read_text(), "resources: [v1]\n")
+
+    def test_schemas_survive_a_brief_outage_and_are_downloaded_once(self):
+        self.upstream(self.root / "upstream")
+        schemas = self.path(self.download("schemas", failures=2))
+        self.assertEqual(self.downloads, 3)
+        self.assertEqual(
+            sorted(path.name for path in schemas.iterdir()),
+            ["pod-v1.json", "secret-v1.json"],
+        )
+        self.path(self.download("schemas", failures=99))
+        self.assertEqual(self.downloads, 0)
+
+    def test_schemas_that_cannot_be_downloaded_fail(self):
+        self.upstream(self.root / "upstream")
+        result = self.download("schemas", failures=99)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+
+        self.pin("COMMIT", "0" * 40)
+        result = self.download("schemas")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+
+    def test_incomplete_schemas_are_never_used(self):
+        self.upstream(self.root / "upstream")
+        schemas = self.path(self.download("schemas"))
+        record = schemas.with_name("schemas.record")
+
+        def remove_file():
+            (schemas / "pod-v1.json").unlink()
+
+        def truncate_file():
+            (schemas / "pod-v1.json").write_text("")
+
+        for damage in (remove_file, truncate_file, record.unlink):
+            with self.subTest(damage=damage.__name__):
+                damage()
+                failed = self.download("schemas", failures=99)
+                self.assertNotEqual(failed.returncode, 0)
+                self.assertEqual(failed.stdout, "")
+                self.path(self.download("schemas"))
+                self.assertEqual((schemas / "pod-v1.json").read_text(), "{}")
+
+    def test_schemas_do_not_touch_a_repository_from_the_environment(self):
+        # Git exports GIT_DIR to hooks and to `git rebase --exec`.
+        caller = self.root / "caller"
+        shutil.copytree(self.root / "crds", caller / "master-standalone-strict")
+        self.upstream(self.root / "upstream")
+        assert self.git
+        subprocess.run([self.git, "init", "--quiet", str(caller)], check=True)
+        config = (caller / ".git/config").read_text()
+        self.path(self.download("schemas", GIT_DIR=str(caller / ".git")))
+        self.assertEqual((caller / ".git/config").read_text(), config)
+        self.assertFalse((caller / ".git/index").exists())
+
+    def make(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        shutil.copy(ROOT / "Makefile", self.root / "Makefile")
+        (self.root / ".cache/rendered").mkdir(parents=True, exist_ok=True)
+        (self.root / ".cache/rendered/app.yaml").touch()
+        for name in ("kubeconform", "kube-linter", "helm", "yq"):
+            self.stub(
+                name,
+                """
+                with Path("calls").open("a") as calls:
+                    calls.write(json.dumps([Path(sys.argv[0]).name, *sys.argv[1:]]) + "\\n")
+                """,
+            )
+        return self.run_command("make", *arguments)
+
+    def replace_script(self, body: str):
+        self.script.write_text(f"#!/bin/sh\n{body}\n")
+
+    def test_kubeconform_reads_only_downloaded_schemas(self):
+        independent = [
+            argument
+            for target in (
+                "kustomize",
+                "gateway-api",
+                "cert-manager",
+                "metallb",
+                "envoy-gateway",
+                "backups",
+            )
+            for argument in ("-o", f"validate-{target}")
+        ]
+        self.replace_script("echo stored/schemas")
+        result = self.make(*independent, "validate-kubernetes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.root / "calls"
+        command = json.loads(calls.read_text().splitlines()[0])
+        self.assertEqual(command[0], "kubeconform")
+        self.assertEqual(command.count("-schema-location"), 1)
+        self.assertEqual(
+            command[command.index("-schema-location") + 1],
+            "stored/schemas/{{.ResourceKind}}{{.KindSuffix}}.json",
+        )
+
+        calls.unlink()
+        self.replace_script("exit 1")
+        result = self.make(*independent, "validate-kubernetes")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(calls.exists(), "validation continued without schemas")
+
+    def test_missing_crds_stop_rendering(self):
+        # Only the first directory fails, so the loop must not continue.
+        self.replace_script(
+            'case "$2" in *gateway*) exit 1;; esac; echo crds/kustomization.yaml'
+        )
+        result = self.make("KUSTOMIZE_DIRS=", "validate-kustomize")
+        self.assertNotEqual(result.returncode, 0)
+        rendered = self.root / ".cache/rendered"
+        self.assertEqual([path.name for path in rendered.glob("*-crds.yaml")], [])
+
+    def test_every_remote_kustomization_is_downloaded_with_retries(self):
+        makefile = (ROOT / "Makefile").read_text()
+        match = re.search(r"(?m)^REMOTE_CRD_DIRS := (.*)$", makefile)
+        assert match
+        directories = match[1].split()
+        kustomizations = [
+            path
+            for parent in ("apps", "system")
+            for path in (ROOT / parent).glob("*/kustomization.yaml")
+        ]
+        remote = [
+            str(path.parent.relative_to(ROOT))
+            for path in kustomizations
+            if any(
+                "://" in resource
+                for resource in yaml.safe_load(path.read_text()).get("resources", [])
+            )
+        ]
+        self.assertCountEqual(directories, remote)
+
+        workflow = (ROOT / ".github/workflows/validate.yaml").read_text()
+        for directory in directories:
+            with self.subTest(directory=directory):
+                # A stored result is identified by kustomization.yaml only.
+                kustomization = yaml.safe_load(
+                    (ROOT / directory / "kustomization.yaml").read_text()
+                )
+                self.assertLessEqual(
+                    set(kustomization),
+                    {
+                        "apiVersion",
+                        "kind",
+                        "resources",
+                        "commonAnnotations",
+                        "patches",
+                    },
+                )
+                for resource in kustomization["resources"]:
+                    self.assertRegex(resource, r"^https://.+/v\d+\.\d+\.\d+/")
+                for patch in kustomization.get("patches", []):
+                    self.assertNotIn("path", patch)
+                self.assertIn(f"'{directory}/kustomization.yaml'", workflow)
