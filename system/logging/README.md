@@ -42,10 +42,11 @@ markers into the existing journal stream; only fully verified copies count.
 `TalosBackupClientExpiring` warns when its dedicated client needs renewal within
 30 days. Enable these rules after the first successful
 [scheduled backup setup](../../docs/talos-etcd-recovery.md#enable-scheduled-backups).
-`ActionsRunnerOffline` warns after 15 minutes when Houston's Terraform runner has
-stopped or lost its connection to GitHub, or when its journal shows no session for
-two days; a healthy runner renews its session daily. If Houston itself is down,
-`TargetDown` for `alloy-houston` reports it first. The fix for an outdated runner is in
+`ActionsRunnerOffline` warns 15 minutes after Houston's Terraform runner stops or its
+listener exits without coming back. It also warns when Loki has seen no session or job
+for two days; the runner has been logging `Listening for Jobs` once a day, so missing
+logs or a change in that habit trigger it too. If Houston itself is down, `TargetDown`
+for `alloy-houston` reports it first. The fix for an outdated runner is in
 [Actions runner](../../infra/ansible/README.md#actions-runner).
 Delivery failures and Loki rule-evaluation errors alert separately through Prometheus.
 

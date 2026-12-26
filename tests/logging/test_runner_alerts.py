@@ -11,10 +11,11 @@ RUNNER = "github-runner.service"
 SYSTEMD = "init.scope"
 LISTENING = "2026-12-24 17:51:41Z: Listening for Jobs"
 STOPPED = "github-runner.service: Deactivated successfully."
-DISCONNECTED = (
+BRIEF_ERROR = (
     "2026-12-24 18:00:00Z: Runner connect error: timeout. Retrying until reconnected."
 )
-RECONNECTED = "2026-12-24 18:05:00Z: Runner reconnected."
+EXITED = "Runner listener exited with error code null"
+JOB = "2026-12-24 18:05:00Z: Running job: Terraform plan / unifi"
 
 
 class RunnerAlertTests(LoggingTestCase):
@@ -61,12 +62,18 @@ class RunnerAlertTests(LoggingTestCase):
         )
         self.assertTrue(self.offline(node))
 
-    def test_lost_connection_alerts_while_the_service_keeps_running(self):
-        node = "disconnected-runner"
+    def test_crashing_listener_alerts_while_the_service_keeps_running(self):
+        node = "crashing-runner"
         self.journal(node, RUNNER, LISTENING, timedelta(minutes=9))
-        self.journal(node, RUNNER, DISCONNECTED, timedelta(minutes=8))
+        self.journal(node, RUNNER, EXITED, timedelta(minutes=8))
         self.assertTrue(self.offline(node))
-        self.journal(node, RUNNER, RECONNECTED, timedelta(minutes=7))
+        self.journal(node, RUNNER, JOB, timedelta(minutes=7))
+        self.assertFalse(self.offline(node))
+
+    def test_brief_connection_error_does_not_alert(self):
+        node = "flaky-runner"
+        self.journal(node, RUNNER, LISTENING, timedelta(minutes=9))
+        self.journal(node, RUNNER, BRIEF_ERROR, timedelta(minutes=8))
         self.assertFalse(self.offline(node))
 
     def test_one_missed_daily_session_is_tolerated_but_two_days_are_not(self):
@@ -88,7 +95,7 @@ class RunnerAlertTests(LoggingTestCase):
         self.assertFalse(self.offline(node))
         self.assertTrue(self.offline("missing-runner"))
 
-    def test_loki_loads_the_rule(self):
+    def test_the_rule_is_mounted_for_loki(self):
         config = next(
             item["data"]
             for item in self.resources
