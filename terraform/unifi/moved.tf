@@ -104,3 +104,15 @@ moved {
   from = module.firewall.unifi_firewall_zone.this["mission-control"]
   to   = module.firewall.unifi_firewall_zone.active["mission-control"]
 }
+
+# Switches are named by location, not by model.
+
+moved {
+  from = module.devices.unifi_device.this["flex-5"]
+  to   = module.devices.unifi_device.this["switch-desk"]
+}
+
+moved {
+  from = module.devices.unifi_device.this["flex-8"]
+  to   = module.devices.unifi_device.this["switch-rack"]
+}

@@ -23,23 +23,28 @@ network/profile IDs by logical name.
 Trunks exclude every LAN outside their native/tagged set. Include all LANs in
 `network_ids` or `reserved_network_ids` when adding a network.
 
+Switches are named by location, so a name survives a hardware replacement:
+`switch-desk` (Flex 5) serves the computer desk and `switch-rack` (Flex 8) the
+rack with the cluster. Terraform does not set device names in UniFi; keep them
+the same there.
+
 | Device / port | Connection | Network |
 | --- | --- | --- |
-| Flex 5 / 1–2 | Admin devices | Admin 80 |
-| Flex 8 / 1 | Houston, `10.0.70.10` | Servers 70 |
-| Flex 8 / 2 | SONOFF Dongle Max | IoT 50, untagged only |
-| Flex 8 / 7 | Worker, `10.0.70.12` | Servers 70 |
-| Flex 8 / 8 | Control plane, `10.0.70.11` | Servers 70 |
+| `switch-desk` / 1–2 | Admin devices | Admin 80 |
+| `switch-rack` / 1 | Houston, `10.0.70.10` | Servers 70 |
+| `switch-rack` / 2 | SONOFF Dongle Max | IoT 50, untagged only |
+| `switch-rack` / 7 | Worker, `10.0.70.12` | Servers 70 |
+| `switch-rack` / 8 | Control plane, `10.0.70.11` | Servers 70 |
 | Voyager / 2 | Apple TV / LG TV switch | Home 40 |
 | Voyager / 4 | U7 Lite | Native Management 90, tagged client VLANs |
-| Voyager / 1 ↔ Flex 5 / 5 | Uplink | Native Parking 999, tagged 50/70/80/90 |
-| Flex 5 / 3 ↔ Flex 8 / 9 | Uplink | Native Parking 999, tagged 50/70/80/90 |
+| Voyager / 1 ↔ `switch-desk` / 5 | Uplink | Native Parking 999, tagged 50/70/80/90 |
+| `switch-desk` / 3 ↔ `switch-rack` / 9 | Uplink | Native Parking 999, tagged 50/70/80/90 |
 
 Switch management is tagged on VLAN 90. AP management is native VLAN 90 without
 a Network Override. Unused ports use Parking with no tags; Voyager WAN port 7
 is unmanaged.
 
-Flex 8 port 2 supplies IoT connectivity for SONOFF. This does not grant HA or
+`switch-rack` port 2 supplies IoT connectivity for SONOFF. This does not grant HA or
 Admin access to the coordinator; its verified address and service ports need
 explicit firewall rules. Power the dongle separately if the switch has no PoE;
 USB power from the worker retains a worker-power dependency.
@@ -90,7 +95,7 @@ Yeelight app and add it manually in HA. Only the HA worker may initiate TCP
 and lamp-initiated connections are not forwarded.
 
 SONOFF Dongle Max uses `zigbee.thecavespace.net` (`10.0.50.182`) in IoT on
-Flex 8 port 2. Its reservation preserves the current dynamic-pool address.
+`switch-rack` port 2. Its reservation preserves the current dynamic-pool address.
 HA's worker may reach TCP `6638`; Admin may reach the web console on TCP `80`,
 both with stateful replies. Select DHCP in the dongle console rather than
 Smart IP, which caches its first lease as a static address. Verify installed
