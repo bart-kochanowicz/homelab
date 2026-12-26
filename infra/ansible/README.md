@@ -13,7 +13,7 @@ labelled `houston-data`, mounted at `/srv/terraform`.
 | `terraform_cli` | Terraform 1.16.4, shared lock and backup tools |
 | `restic_server` | Private TLS endpoint for encrypted application backup repositories |
 | `talos_backup` | Opt-in weekly Talos/etcd capture, encrypted read-back checks and systemd timer |
-| `github_runner` | Private runner 2.337.0 and its systemd service |
+| `github_runner` | Private runner 2.339.1 and its systemd service |
 
 ## Configure the host
 
@@ -106,9 +106,17 @@ unset GITHUB_RUNNER_REGISTRATION_TOKEN
 ```
 
 Existing registrations need no token. Check `github-runner.service` and the
-runner's online status in GitHub if registration is incomplete. For a version
-change, stop and unregister the idle runner, then apply the new pin with a fresh
-token. Follow [GitHub's runner update requirements](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners).
+runner's online status in GitHub if registration is incomplete.
+
+GitHub rejects outdated runners. The service then exits cleanly, so systemd does
+not restart it, Terraform jobs stay queued and the journal says
+`Runner version ... is deprecated and cannot receive messages`. Update
+`github_runner_version` and both checksums in
+[houston-01.yml](inventory/host_vars/houston-01.yml): the archive checksum is in the
+release notes, the binary one is the SHA-256 of `bin/Runner.Listener` in that archive.
+
+For a version change, stop and unregister the idle runner, then apply the new pin
+with a fresh token. Follow [GitHub's runner update requirements](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners).
 
 ## Application backup storage
 
