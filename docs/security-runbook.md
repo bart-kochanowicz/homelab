@@ -1088,7 +1088,10 @@ Trivy tries the registry mirrors in `.trivy-images.yaml` before the source regis
 
 Reports include HIGH/CRITICAL vulnerabilities with available fixes. A fixable
 CRITICAL vulnerability or a scan error fails the command after all images have
-been attempted. Inventory/rendering errors and an empty inventory also fail.
+been attempted. An image that cannot be scanned, for example because its registry
+drops the download, is retried after 5, 15 and 45 seconds. Retries stop 15 minutes
+into the scan; later images still get one attempt. Inventory/rendering errors and
+an empty inventory also fail.
 
 `.trivyignore-images.yaml` tolerates CRITICAL findings that the newest upstream
 release still ships. Each entry names the CVE and the exact package versions
