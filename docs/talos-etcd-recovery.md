@@ -1,7 +1,7 @@
 # Talos and etcd recovery
 
 `homelab-prod` has one control plane (`10.0.70.11`) and one worker
-(`10.0.70.12`), running Talos 1.13.14 / Kubernetes 1.34.0 / etcd 3.6.14.
+(`10.0.70.12`), running Talos 1.14.9 / Kubernetes 1.34.0 / etcd 3.7.5.
 An etcd snapshot contains Kubernetes objects and Secrets, including sealing keys.
 It does not contain PVC contents or the Talos configuration needed to rebuild a
 machine. Preserve the snapshot and both complete machine configurations together.
@@ -14,7 +14,8 @@ SHA-256 manifest before success is recorded. After verification, restic retains
 the last 30 days of `talos-etcd` snapshots and always keeps the latest copy,
 then prunes unreferenced data. Retention groups by archive paths across hosts,
 so controller-created and Houston-created copies share the same policy.
-Take an additional copy before Talos, Kubernetes or control-plane changes.
+Take an additional copy before Kubernetes or control-plane changes and as part of a
+[Talos upgrade](talos-upgrade.md).
 Encrypted copies live in `/srv/terraform/backups/talos` on Houston's SSD, owned by
 `capcom` with mode `700`, independently of the application REST-server repositories
 and their 90 GiB limit. Access and the encryption password must work without
@@ -178,7 +179,7 @@ verified_restore=$(mktemp -d "$PWD/.secrets/talos-restore.XXXXXXXX")
 restic dump SNAPSHOT_ID /talos-etcd-recovery.tar > "$verified_restore/recovery.tar"
 tar -xf "$verified_restore/recovery.tar" -C "$verified_restore"
 (cd "$verified_restore" && shasum -a 256 -c SHA256SUMS)
-etcd_image=gcr.io/etcd-development/etcd:v3.6.14
+etcd_image=gcr.io/etcd-development/etcd:v3.7.5
 docker run --rm --network none --mount "type=bind,src=$verified_restore,dst=/recovery" \
   --entrypoint /usr/local/bin/etcdutl "$etcd_image" \
   snapshot restore /recovery/etcd.snapshot --data-dir /recovery/etcd-check \
@@ -204,7 +205,8 @@ not expose those options. Re-snapshotting produces `recover.snapshot` with a val
 integrity hash for Talos. Keep this helper isolated and never attach Kubernetes
 to it. On failure, retain the files and inspect only the named helper container.
 Use the Talos, Kubernetes and etcd versions the copy was taken with, and set
-`etcd_image` to that etcd version.
+`etcd_image` to that etcd version. Talos 1.11 to 1.13 run etcd 3.6; Talos 1.14 runs 3.7,
+and etcd 3.6 cannot open its data.
 
 ## Recover the single control plane
 
@@ -268,5 +270,5 @@ use the [application restore procedures](backups.md) for those. Reconcile manual
 bootstrap-managed components and network policies deliberately. Take a new backup
 after successful recovery.
 
-References: [Talos 1.13 recovery](https://docs.siderolabs.com/talos/v1.13/build-and-extend-talos/cluster-operations-and-maintenance/disaster-recovery),
-[etcd revision bump and compaction](https://etcd.io/docs/v3.6/op-guide/recovery/#restoring-with-revision-bump).
+References: [Talos 1.14 recovery](https://docs.siderolabs.com/talos/v1.14/build-and-extend-talos/cluster-operations-and-maintenance/disaster-recovery),
+[etcd revision bump and compaction](https://etcd.io/docs/v3.7/op-guide/recovery/#restoring-with-revision-bump).
