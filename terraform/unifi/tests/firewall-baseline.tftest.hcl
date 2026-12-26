@@ -71,12 +71,12 @@ override_resource {
 }
 
 override_resource {
-  target = module.devices.unifi_device.this["flex-5"]
+  target = module.devices.unifi_device.this["switch-desk"]
   values = { id = "02:00:00:00:00:05", mac = "02:00:00:00:00:05" }
 }
 
 override_resource {
-  target = module.devices.unifi_device.this["flex-8"]
+  target = module.devices.unifi_device.this["switch-rack"]
   values = { id = "02:00:00:00:00:07", mac = "02:00:00:00:00:07" }
 }
 
@@ -103,8 +103,8 @@ override_module {
 
 variables {
   infrastructure_macs = {
-    flex-5            = "02:00:00:00:00:05"
-    flex-8            = "02:00:00:00:00:07"
+    switch-desk       = "02:00:00:00:00:05"
+    switch-rack       = "02:00:00:00:00:07"
     voyager-01        = "02:00:00:00:00:06"
     houston-01        = "02:00:00:00:00:10"
     control-plane-01  = "02:00:00:00:00:11"
@@ -151,17 +151,17 @@ run "only_active_lans_have_profiles_and_firewall_zones" {
   }
 }
 
-run "sonoff_uses_only_flex8_port2_in_iot" {
+run "sonoff_uses_only_switch_rack_port2_in_iot" {
   command = plan
 
   assert {
     condition = (
       flatten([for key, device in local.devices : [for port in values(device.ports) :
         "${key}/${port.index}" if port.profile == "access-stardust"
-      ]]) == ["flex-8/2"] &&
+      ]]) == ["switch-rack/2"] &&
       local.port_profiles["access-stardust"].native_network == "stardust"
     )
-    error_message = "Only Flex 8 port 2 must use the SONOFF IoT access profile."
+    error_message = "Only switch-rack port 2 must use the SONOFF IoT access profile."
   }
 }
 
@@ -611,16 +611,16 @@ run "management_paths_preserve_admin_servers_and_ap" {
   command = plan
   assert {
     condition = (
-      local.devices["flex-5"].management_network == "mission-control" &&
-      local.devices["flex-8"].management_network == "mission-control" &&
-      length(local.devices["flex-5"].ports) == 5 &&
-      local.devices["flex-5"].ports.admin.index == 1 &&
-      local.devices["flex-5"].ports.admin.profile == "access-apollo" &&
-      local.devices["flex-5"].ports.admin-pc.index == 2 &&
-      local.devices["flex-5"].ports.admin-pc.profile == "access-apollo" &&
-      length(local.devices["flex-8"].ports) == 10 &&
-      local.devices["flex-8"].ports.houston.index == 1 &&
-      local.devices["flex-8"].ports.houston.profile == "access-launchpad" &&
+      local.devices["switch-desk"].management_network == "mission-control" &&
+      local.devices["switch-rack"].management_network == "mission-control" &&
+      length(local.devices["switch-desk"].ports) == 5 &&
+      local.devices["switch-desk"].ports.admin.index == 1 &&
+      local.devices["switch-desk"].ports.admin.profile == "access-apollo" &&
+      local.devices["switch-desk"].ports.admin-pc.index == 2 &&
+      local.devices["switch-desk"].ports.admin-pc.profile == "access-apollo" &&
+      length(local.devices["switch-rack"].ports) == 10 &&
+      local.devices["switch-rack"].ports.houston.index == 1 &&
+      local.devices["switch-rack"].ports.houston.profile == "access-launchpad" &&
       local.devices["voyager-01"].ports.ap.index == 4 &&
       local.devices["voyager-01"].ports.ap.profile == "ap" &&
       local.devices["voyager-01"].ports.ap.poe_mode == "auto" &&
@@ -680,10 +680,10 @@ run "server_access_uses_reservations_and_zone_permissions" {
       local.firewall_rules["houston-01-controller"].source.zone == "launchpad" &&
       local.firewall_rules.home-ha.destination.zone == "launchpad" &&
       local.firewall_rules.home-ha.destination.clients == [local.server_macs["worker-01"]] &&
-      local.devices["flex-8"].ports.worker.index == 7 &&
-      local.devices["flex-8"].ports.worker.profile == "access-launchpad" &&
-      local.devices["flex-8"].ports.control-plane.index == 8 &&
-      local.devices["flex-8"].ports.control-plane.profile == "access-launchpad" &&
+      local.devices["switch-rack"].ports.worker.index == 7 &&
+      local.devices["switch-rack"].ports.worker.profile == "access-launchpad" &&
+      local.devices["switch-rack"].ports.control-plane.index == 8 &&
+      local.devices["switch-rack"].ports.control-plane.profile == "access-launchpad" &&
       alltrue([for key in keys(local.server_reservations) :
         !contains(keys(local.firewall_rules), "admin-${key}") &&
         !contains(keys(local.vpn_firewall_rules), "vpn-${key}")
@@ -704,14 +704,14 @@ run "switch_uplinks_carry_only_required_tagged_vlans" {
       toset(local.port_profiles["switch-trunk"].tagged_networks) == toset(["stardust", "launchpad", "apollo", "mission-control"]) &&
       alltrue([for port in [
         local.devices["voyager-01"].ports.switches,
-        local.devices["flex-5"].ports.uplink,
-        local.devices["flex-5"].ports.flex-8,
-        local.devices["flex-8"].ports.uplink
+        local.devices["switch-desk"].ports.uplink,
+        local.devices["switch-desk"].ports.switch-rack,
+        local.devices["switch-rack"].ports.uplink
       ] : port.profile == "switch-trunk"]) &&
       local.devices["voyager-01"].ports.switches.index == 1 &&
-      local.devices["flex-5"].ports.uplink.index == 5 &&
-      local.devices["flex-5"].ports.flex-8.index == 3 &&
-      local.devices["flex-8"].ports.uplink.index == 9
+      local.devices["switch-desk"].ports.uplink.index == 5 &&
+      local.devices["switch-desk"].ports.switch-rack.index == 3 &&
+      local.devices["switch-rack"].ports.uplink.index == 9
     )
     error_message = "Both ends of each switch link must use Parking native and only IoT, Servers, Admin and Management tags."
   }
@@ -723,9 +723,9 @@ run "unused_lan_ports_are_parked_and_wan_is_unmanaged" {
     condition = (
       local.port_profiles["access-parking"].native_network == "parking" &&
       alltrue(flatten([for device, ports in {
-        flex-5     = [4]
-        flex-8     = [3, 4, 5, 6, 10]
-        voyager-01 = [3, 5, 6]
+        switch-desk = [4]
+        switch-rack = [3, 4, 5, 6, 10]
+        voyager-01  = [3, 5, 6]
         } : [for port in ports :
         local.devices[device].ports["parking-${port}"].index == port &&
         local.devices[device].ports["parking-${port}"].profile == "access-parking"

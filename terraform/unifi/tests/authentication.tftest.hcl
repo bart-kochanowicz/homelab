@@ -79,7 +79,7 @@ override_resource {
 }
 
 override_resource {
-  target = module.devices.unifi_device.this["flex-5"]
+  target = module.devices.unifi_device.this["switch-desk"]
   values = {
     id  = "02:00:00:00:00:05"
     mac = "02:00:00:00:00:05"
@@ -87,7 +87,7 @@ override_resource {
 }
 
 override_resource {
-  target = module.devices.unifi_device.this["flex-8"]
+  target = module.devices.unifi_device.this["switch-rack"]
   values = { id = "02:00:00:00:00:07", mac = "02:00:00:00:00:07" }
 }
 
@@ -105,8 +105,8 @@ override_module {
 
 variables {
   infrastructure_macs = {
-    flex-5            = "02:00:00:00:00:05"
-    flex-8            = "02:00:00:00:00:07"
+    switch-desk       = "02:00:00:00:00:05"
+    switch-rack       = "02:00:00:00:00:07"
     voyager-01        = "02:00:00:00:00:06"
     houston-01        = "02:00:00:00:00:10"
     control-plane-01  = "02:00:00:00:00:11"
@@ -146,10 +146,10 @@ run "local_authentication" {
 
   assert {
     condition = (
-      issensitive(local.devices["flex-5"].mac) &&
+      issensitive(local.devices["switch-desk"].mac) &&
       issensitive(local.server_macs["worker-01"]) &&
       issensitive(output.device_ids) &&
-      local.devices["flex-5"].mac == var.infrastructure_macs["flex-5"] &&
+      local.devices["switch-desk"].mac == var.infrastructure_macs["switch-desk"] &&
       local.server_reservations["worker-01"].mac == var.infrastructure_macs["worker-01"] &&
       issensitive(local.dhcp_reservations["windowspc-01"].mac) &&
       local.dhcp_reservations["windowspc-01"].mac == var.infrastructure_macs["windowspc-01"] &&
@@ -174,8 +174,8 @@ run "reject_duplicate_infrastructure_mac" {
   command = plan
   variables {
     infrastructure_macs = {
-      flex-5            = "02:00:00:00:00:05"
-      flex-8            = "02:00:00:00:00:07"
+      switch-desk       = "02:00:00:00:00:05"
+      switch-rack       = "02:00:00:00:00:07"
       voyager-01        = "02:00:00:00:00:06"
       houston-01        = "02:00:00:00:00:10"
       control-plane-01  = "02:00:00:00:00:11"
@@ -196,8 +196,8 @@ run "reject_invalid_infrastructure_mac" {
   command = plan
   variables {
     infrastructure_macs = {
-      flex-5            = "02:00:00:00:00:05"
-      flex-8            = "02:00:00:00:00:07"
+      switch-desk       = "02:00:00:00:00:05"
+      switch-rack       = "02:00:00:00:00:07"
       voyager-01        = "02:00:00:00:00:06"
       houston-01        = "02:00:00:00:00:10"
       control-plane-01  = "02:00:00:00:00:11"

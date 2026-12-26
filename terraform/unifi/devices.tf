@@ -1,7 +1,7 @@
 locals {
   devices = {
-    flex-5 = {
-      mac                = var.infrastructure_macs["flex-5"]
+    switch-desk = {
+      mac                = var.infrastructure_macs["switch-desk"]
       management_network = "mission-control"
       ports = merge(
         {
@@ -20,10 +20,10 @@ locals {
             profile = "switch-trunk"
             name    = "${var.name_prefix}voyager-01"
           }
-          flex-8 = {
+          switch-rack = {
             index   = 3
             profile = "switch-trunk"
-            name    = "${var.name_prefix}flex-8"
+            name    = "${var.name_prefix}switch-rack"
           }
         },
         {
@@ -35,8 +35,8 @@ locals {
         }
       )
     }
-    flex-8 = {
-      mac                = var.infrastructure_macs["flex-8"]
+    switch-rack = {
+      mac                = var.infrastructure_macs["switch-rack"]
       management_network = "mission-control"
       ports = merge(
         {
@@ -63,7 +63,7 @@ locals {
           uplink = {
             index   = 9
             profile = "switch-trunk"
-            name    = "${var.name_prefix}flex-5"
+            name    = "${var.name_prefix}switch-desk"
           }
         },
         {
@@ -82,7 +82,7 @@ locals {
           switches = {
             index   = 1
             profile = "switch-trunk"
-            name    = "${var.name_prefix}flex-5"
+            name    = "${var.name_prefix}switch-desk"
           }
           ap = {
             index    = 4
