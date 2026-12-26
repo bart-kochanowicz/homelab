@@ -1,0 +1,25 @@
+groups:
+  - name: actions-runner
+    interval: 1m
+    rules:
+      # The runner logs "Listening for Jobs" at every start and, as observed, once a day.
+      # "Runner connect error" is ignored: a brief error is not followed by a recovery
+      # line, while a lasting one makes the listener exit.
+      - alert: ActionsRunnerOffline
+        expr: |
+          max by (node) ((
+            max by (node) (max_over_time({node="houston-01",source="journal",service_name=~"init[.]scope|github-runner[.]service"}
+              |~ "^github-runner[.]service: (Deactivated|Failed)|^Runner listener exited with error code"
+              | label_format event_time="{{ __timestamp__ | unixEpochMillis }}" | unwrap event_time [2d]))
+            > on(node)
+            max by (node) (max_over_time({node="houston-01",source="journal",service_name="github-runner.service"}
+              |~ "Listening for Jobs|Running job: "
+              | label_format event_time="{{ __timestamp__ | unixEpochMillis }}" | unwrap event_time [2d]))
+          ) or absent_over_time({node="houston-01",source="journal",service_name="github-runner.service"}
+            |~ "Listening for Jobs|Running job: " [2d]))
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: The Terraform runner on Houston is offline
+          description: Terraform plans and applies stay queued until it returns. Check github-runner.service and its journal on Houston, and that the journal reaches Loki. If GitHub rejects the version as deprecated, update it as described in infra/ansible/README.md.
