@@ -39,9 +39,9 @@ current() {
 # Move the files downloaded to $work/files into place, then record them.
 store() {
   local sum
+  sum=$(digest "$work/files")
   # Another run may have finished first and be using its result.
   if current; then return 0; fi
-  sum=$(digest "$work/files")
   if [[ -e $result ]]; then mv "$result" "$work/replaced"; fi
   mkdir -p "$(dirname "$result")"
   mv "$work/files" "$result"
@@ -59,6 +59,7 @@ build_crds() {
   watchdog=$!
   wait "$build" || status=$?
   kill "$watchdog" 2> /dev/null || true
+  wait "$watchdog" 2> /dev/null || true
   if [[ $status -eq 143 ]]; then echo "stopped a stalled build of $1" >&2; fi
   return "$status"
 }
