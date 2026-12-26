@@ -204,7 +204,13 @@ class ValidationDownloadTests(unittest.TestCase):
                 sys.exit(print("v5"))
             output = Path(sys.argv[sys.argv.index("--output") + 1])
             output.write_text("incomplete")
-            attempt()
+            if "TEST_HANG" in os.environ:
+                try:
+                    attempt()
+                except SystemExit:
+                    time.sleep(60)
+            else:
+                attempt()
             output.write_text(Path("crds/kustomization.yaml").read_text())
             """,
         )
@@ -222,7 +228,7 @@ class ValidationDownloadTests(unittest.TestCase):
         tool.write_text(
             f"#!{sys.executable}\n"
             + textwrap.dedent("""\
-                import json, os, sys
+                import json, os, sys, time
                 from pathlib import Path
 
                 def attempt():
@@ -312,6 +318,13 @@ class ValidationDownloadTests(unittest.TestCase):
         again = self.download("crds", "crds", failures=99)
         self.assertEqual(self.path(again), self.path(first))
         self.assertEqual(self.downloads, 0)
+
+    def test_a_stalled_crd_download_is_stopped_and_retried(self):
+        result = self.download(
+            "crds", "crds", failures=1, TEST_HANG="1", VALIDATION_BUILD_TIMEOUT="1"
+        )
+        self.assertEqual(self.path(result).read_text(), "resources: [v1]\n")
+        self.assertEqual(self.downloads, 2)
 
     def test_changed_crds_are_downloaded_again(self):
         self.path(self.download("crds", "crds"))

@@ -49,7 +49,8 @@ Node.js: `make validate-worker`.
 
 `scripts/validation-downloads.sh` downloads the Gateway API and MetalLB CRDs and
 the Kubernetes JSON schemas used by kubeconform. A failed download is retried five
-times over about two and a half minutes, then validation fails. Results are kept in
+times over about two and a half minutes, then validation fails. Stalled downloads
+are stopped and retried too, which takes longer. Results are kept in
 `.cache/downloads` and reused while their pinned version and content match; CI
 caches the directory too. `make validation-downloads` fetches them without validating.
 

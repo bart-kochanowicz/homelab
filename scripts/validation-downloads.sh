@@ -39,12 +39,28 @@ current() {
 # Move the files downloaded to $work/files into place, then record them.
 store() {
   local sum
+  # Another run may have finished first and be using its result.
+  if current; then return 0; fi
   sum=$(digest "$work/files")
   if [[ -e $result ]]; then mv "$result" "$work/replaced"; fi
   mkdir -p "$(dirname "$result")"
   mv "$work/files" "$result"
   printf '%s %s\n' "$version" "$sum" > "$result.record"
   current || { echo "$result changed while it was being stored" >&2; exit 1; }
+}
+
+# Kustomize waits forever for a server that stops answering. macOS has no
+# timeout command, so stop the build from a background process.
+build_crds() {
+  local build watchdog status=0
+  kustomize build "$1" --output "$2" &
+  build=$!
+  (sleep "${VALIDATION_BUILD_TIMEOUT:-60}" && kill "$build") > /dev/null 2>&1 &
+  watchdog=$!
+  wait "$build" || status=$?
+  kill "$watchdog" 2> /dev/null || true
+  if [[ $status -eq 143 ]]; then echo "stopped a stalled build of $1" >&2; fi
+  return "$status"
 }
 
 # One commit is fetched, so Git verifies every file against the pinned hash. A
@@ -78,9 +94,9 @@ case "${1:-} $#" in
     version=$({ printf '%s\n' "$kustomize_version"; cat "$2/kustomization.yaml"; } | shasum -a 256)
     result=.cache/downloads/$(basename "$2")
     if ! current; then
-      work=$(mktemp -d)
+      work=$(mktemp -d "${TMPDIR:-/tmp}/validation-downloads.XXXXXX")
       mkdir "$work/files"
-      retry kustomize build "$2" --output "$work/files/crds.yaml"
+      retry build_crds "$2" "$work/files/crds.yaml"
       store
     fi
     printf '%s\n' "$result/crds.yaml"
@@ -89,7 +105,7 @@ case "${1:-} $#" in
     version=$SCHEMAS_COMMIT
     result=.cache/downloads/schemas
     if ! current; then
-      work=$(mktemp -d)
+      work=$(mktemp -d "${TMPDIR:-/tmp}/validation-downloads.XXXXXX")
       retry fetch_schemas
       mv "$work/clone/$SCHEMAS_DIRECTORY" "$work/files"
       store
