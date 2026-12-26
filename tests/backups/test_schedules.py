@@ -12,7 +12,7 @@ class PvcScheduleTests(PvcBackupTestCase):
             for item in self.resources
             if item["kind"] == "Schedule"
         }
-        self.assertEqual(set(schedules), set(DATABASES))
+        self.assertEqual(set(schedules), {*DATABASES, "vault-backup"})
         for namespace, schedule in schedules.items():
             with self.subTest(namespace=namespace):
                 spec = schedule["spec"]

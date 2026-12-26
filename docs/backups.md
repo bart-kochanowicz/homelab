@@ -8,6 +8,7 @@ shown where only part of a claim is copied.
 | Home Assistant | `home-assistant-data-nvme` | Houston / K8up | Daily 03:00 | 7 daily, 4 weekly, 3 monthly |
 | n8n | `n8n-data-nvme` | Houston / K8up | Daily 03:00 | 7 daily, 4 weekly, 3 monthly |
 | Grafana | `grafana-data-nvme` | Houston / K8up | Daily 03:00 | 7 daily, 4 weekly, 3 monthly |
+| Vault | Raft snapshot API | Houston / K8up | Daily 03:00 | 7 daily, 4 weekly, 3 monthly |
 | Crafty panel | `crafty-data-nvme`, `app-config/` | Houston / K8up | Monday 03:00 | 1 daily, 4 weekly |
 | Minecraft ATM10 8.3 | `crafty-data-nvme`, `servers/<server-id>/` | Worker SATA / ZIP | Monday 03:00 | 4 latest archives |
 
@@ -18,13 +19,24 @@ necessarily retain five snapshots. K8up requires a positive daily retention valu
 zero defaults to 14 days. Sunday checks at 04:00 verify every stored data block;
 pruning runs at 05:00.
 
-Each K8up backup mounts the application's PVC read-only, uses SQLite's online backup
+Each K8up application backup mounts the application's PVC read-only, uses SQLite's online backup
 command and prepares a tar archive containing the database and a `files.tar`
 archive of the remaining files before streaming it to restic. Applications
 keep running. Database copies are transactional; other files are copied during
 normal operation and do not form an atomic application-wide snapshot. Preparation
 has a 4 GiB staging limit for both intermediate and final archives and does not
 change PVC ownership.
+
+Vault's backup runs in its own `vault-backup` namespace, because K8up may execute
+commands in every pod of a namespace it backs up. It never touches Vault's volumes.
+The preparation pod signs in with a short-lived service account token, asks Vault
+for a Raft snapshot and checks that the file is complete. A sealed Vault fails the
+backup and raises the backup alert; unseal it and start a new backup. The Vault role is set up with
+`scripts/vault-backup-access.sh`; see [Vault](../system/vault/README.md#backup-access).
+Audit logs are not included. Vault keeps the snapshot encrypted, but a snapshot
+together with enough unseal shares opens every secret: never store shares on
+Houston, the worker or in the cluster. Old snapshots keep deleted and rotated
+secrets until retention removes them, so change a leaked secret at its source.
 
 Home Assistant's `media/front-door` directory, the archive of door camera
 snapshots (90 days, 14 for those without a person in `no-person`), is excluded: backups would retain deleted photos for months. Restored
@@ -62,7 +74,8 @@ uses TLS and separate bcrypt credentials for each repository. Restic encrypts
 contents with separate repository passwords. Its 90 GiB storage limit covers all
 repositories together; it is an application limit, not a filesystem quota.
 Houston accepts connections only from the cluster nodes and Houston itself. Backup jobs reach only
-the Kubernetes API and this storage endpoint; preparation pods have no network access.
+the Kubernetes API and this storage endpoint; preparation pods have no network access,
+except Vault's, which reaches only cluster DNS and Vault.
 
 Strict SealedSecrets contain each namespace's `k8up-repo` credentials. Private
 source files are under `.secrets/houston-restic/`; keep an independent protected
@@ -135,6 +148,71 @@ check for each; the command above copies only the selected database.
 Download the matching Minecraft ZIP from Crafty, check it with `unzip -t` and
 extract it into a separate test directory. Inspect configuration and test each
 application separately.
+
+### Vault
+
+Test a Vault snapshot in a container without network access. Set
+`backup_namespace=vault-backup`, run the commands above through `restic ls`, then save
+the `.snap` file and restore it. The temporary configuration allows creating a
+root token from unseal shares; do not set that option on the running server.
+
+```bash
+restic --cacert system/backups/ca.crt dump SNAPSHOT_ID ARCHIVE_PATH > "$restore_dir/vault.snap"
+unset RESTIC_REST_PASSWORD
+cat > "$restore_dir/vault.hcl" <<'HCL'
+storage "raft" {
+  path    = "/vault/file"
+  node_id = "restore"
+}
+listener "tcp" {
+  address     = "127.0.0.1:8200"
+  tls_disable = true
+}
+api_addr                      = "http://127.0.0.1:8200"
+cluster_addr                  = "http://127.0.0.1:8201"
+disable_mlock                 = true
+enable_unauthenticated_access = ["generate-root"]
+HCL
+docker run -d --name vault-restore --network none --user 100:1000 \
+  --tmpfs /vault/file:uid=100,gid=1000,mode=0700 \
+  --tmpfs /vault/audit:uid=100,gid=1000,mode=0700 \
+  -v "$restore_dir:/restore:ro" -e VAULT_ADDR=http://127.0.0.1:8200 \
+  --entrypoint vault "$(yq -r .images.vault system/backups/values.yaml)" \
+  server -config=/restore/vault.hcl
+sleep 5
+docker exec vault-restore vault operator init -key-shares=1 -key-threshold=1 \
+  -format=json > "$restore_dir/temporary.json"
+docker exec vault-restore vault operator unseal \
+  "$(jq -r '.unseal_keys_b64[0]' "$restore_dir/temporary.json")"
+sleep 5
+docker exec -e VAULT_TOKEN="$(jq -r .root_token "$restore_dir/temporary.json")" \
+  vault-restore vault operator raft snapshot restore -force /restore/vault.snap
+```
+
+The copy now has the original data and is sealed with the original shares. Enter
+them only at the prompts. Repeat each command marked *per share* with a different
+share until Vault reports that the threshold is reached:
+
+```bash
+docker exec -it vault-restore vault operator unseal          # per share
+docker exec vault-restore vault operator generate-root -init # prints an OTP
+docker exec -it vault-restore vault operator generate-root   # per share
+docker exec vault-restore vault operator generate-root \
+  -decode=ENCODED_TOKEN -otp=OTP
+docker exec -it vault-restore sh -c 'read -rs VAULT_TOKEN; export VAULT_TOKEN
+  vault secrets list; vault auth list; vault policy list'    # paste the root token
+```
+
+Compare the lists with the running Vault, then remove the copy and its files:
+
+```bash
+docker rm -f vault-restore
+rm -rf "$restore_dir"
+```
+
+Restoring over the running Vault replaces its whole contents, loses every change
+made after the snapshot and needs the original unseal shares.
+
 Restic integrity checks and successful job status do not replace restore tests.
 An in-place restore requires explicit approval, an application stop and protection
 from ArgoCD self-heal.

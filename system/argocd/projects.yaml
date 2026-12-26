@@ -79,6 +79,8 @@ spec:
       server: https://kubernetes.default.svc
     - namespace: vault
       server: https://kubernetes.default.svc
+    - namespace: vault-backup
+      server: https://kubernetes.default.svc
     - namespace: private-home
       server: https://kubernetes.default.svc
     - namespace: private-admin
@@ -239,6 +241,8 @@ spec:
     - namespace: n8n
       server: https://kubernetes.default.svc
     - namespace: monitoring
+      server: https://kubernetes.default.svc
+    - namespace: vault-backup
       server: https://kubernetes.default.svc
     - namespace: backup-system
       server: https://kubernetes.default.svc

@@ -193,6 +193,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "ansible-core" },
+    { name = "cryptography" },
     { name = "pillow" },
     { name = "pyright", extra = ["nodejs"] },
     { name = "pyyaml" },
@@ -204,6 +205,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "ansible-core", specifier = "==2.19.11" },
+    { name = "cryptography", specifier = ">=50,<51" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "pyright", extras = ["nodejs"], specifier = "==1.1.414" },
     { name = "pyyaml", specifier = ">=6,<7" },

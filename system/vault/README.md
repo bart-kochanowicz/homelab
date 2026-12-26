@@ -30,3 +30,28 @@ kubectl -n vault exec -it vault-0 -- env \
 
 Never initialize it again. Preserve the namespace, volumes and unseal shares
 during recovery or rollback.
+
+## Backup access
+
+A daily backup copies Vault to Houston; [application backups](../../docs/backups.md)
+describe its schedule, alerts and isolated restore. The backup pod signs in through
+the `kubernetes-backup` JWT mount. Its `raft-snapshot` role accepts only the
+`backup-reader` service account in `vault-backup` and can only read a Raft snapshot.
+
+Set up or repair this access from the repository root. The script asks for a Vault
+token that may manage auth mounts and policies, and stores it nowhere:
+
+```bash
+scripts/vault-backup-access.sh
+```
+
+`KUBE_CONTEXT` overrides the default context `homelab-prod`. Vault trusts a copy of
+the cluster's public service account key, so run the script again after that key
+changes; until then backups fail and raise an alert.
+
+To withdraw the access, sign in to Vault and run
+`vault auth disable kubernetes-backup` and `vault policy delete raft-snapshot`.
+To remove the backup itself, first delete its definition, credentials, network
+rules and alerts and sync them with pruning. Remove the `vault-backup` namespace and
+its ArgoCD project destinations only in a later change: ArgoCD ignores resources in
+a namespace its project no longer allows, so the schedule would keep running.

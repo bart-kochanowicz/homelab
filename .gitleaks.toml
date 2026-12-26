@@ -32,4 +32,5 @@ paths = [
   '''^system/backups/home-assistant-sealed-secret\.yaml$''',
   '''^system/backups/n8n-sealed-secret\.yaml$''',
   '''^system/backups/monitoring-sealed-secret\.yaml$''',
+  '''^system/backups/vault-backup-sealed-secret\.yaml$''',
 ]

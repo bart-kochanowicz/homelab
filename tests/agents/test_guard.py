@@ -60,6 +60,8 @@ class LiveChangeTests(unittest.TestCase):
                 "terraform state rm module.reservations.unifi_client.this",
                 "terraform import unifi_client.tv 0",
                 "terraform force-unlock 1234",
+                "scripts/vault-backup-access.sh",
+                "bash -x scripts/vault-backup-access.sh",
                 "systemctl restart github-runner.service",
                 "ssh houston-01 'sudo systemctl stop github-runner.service'",
                 "ssh -o BatchMode=yes houston-01 sudo rm -f runner-token; systemctl start x",

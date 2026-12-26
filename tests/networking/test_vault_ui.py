@@ -96,7 +96,7 @@ class VaultUITests(GatewayTestCase):
         )
         self.assertEqual(certificate["spec"]["dnsNames"], ["vault.thecavespace.net"])
 
-    def test_only_private_admin_proxy_can_reach_vault(self):
+    def test_only_private_admin_proxy_and_backup_can_reach_vault(self):
         policies = self.rendered("system-network-policies.yaml")
         ingress = next(
             item
@@ -104,6 +104,17 @@ class VaultUITests(GatewayTestCase):
             if item["kind"] == "NetworkPolicy"
             and item["metadata"]["namespace"] == "vault"
             and item["metadata"]["name"] == "allow-private-admin"
+        )
+        # allow-backup is checked in tests/backups/test_vault_snapshot.py.
+        self.assertEqual(
+            {
+                item["metadata"]["name"]
+                for item in policies
+                if item["kind"] in {"NetworkPolicy", "CiliumNetworkPolicy"}
+                and item["metadata"]["namespace"] == "vault"
+                and item["spec"].get("ingress")
+            },
+            {"allow-private-admin", "allow-backup"},
         )
         peer = ingress["spec"]["ingress"][0]["from"][0]
         self.assertEqual(
