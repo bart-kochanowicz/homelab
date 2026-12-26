@@ -40,6 +40,6 @@ if [[ -d $source ]]; then
   trap 'rm -rf "$work"' EXIT
   mkdir "$work/providers"
   cp -RL "$source/." "$work/providers/"
-  if [[ -d $mirror ]]; then mv "$mirror" "$work/replaced"; fi
+  if [[ -e $mirror || -L $mirror ]]; then mv "$mirror" "$work/replaced"; fi
   mv "$work/providers" "$mirror"
 fi

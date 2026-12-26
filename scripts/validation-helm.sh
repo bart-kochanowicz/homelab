@@ -45,14 +45,30 @@ store() {
   local source=$1 sum
   sum=$(digest "$source")
   printf '%s %s\n' "$version" "$sum" > "$source/record"
-  if [[ -e $entry ]]; then mv "$entry" "$work/replaced-${entry##*/}"; fi
+  if [[ -e $entry || -L $entry ]]; then mv "$entry" "$work/replaced-${entry##*/}"; fi
   mv "$source" "$entry"
 }
 
+check_dependencies() {
+  local storage=$1 expected=$2 archive
+  while IFS= read -r archive; do
+    if [[ ! -s $storage/$archive ]]; then
+      printf 'Missing Helm dependency: %s/%s\n' "$storage" "$archive" >&2
+      return 1
+    fi
+  done <<< "$expected"
+}
+
+build_dependencies() {
+  # Helm checks the lock against Chart.yaml, but can skip invalid packages.
+  helm dependency build --skip-refresh "$1" && check_dependencies "$1/charts" "$2"
+}
+
 dependencies() {
-  local dir=$1 staging=$work/${1##*/} repo repos
+  local dir=$1 staging=$work/${1##*/} repo repos expected
+  expected=$(yq -er '.dependencies[] | .name + "-" + .version + ".tgz"' "$dir/Chart.lock")
   prepare "${dir##*/}" "$(shasum -a 256 "$dir/Chart.yaml" "$dir/Chart.lock")"
-  if ! cached; then
+  if ! cached || ! check_dependencies "$entry" "$expected"; then
     echo "Fetching Helm dependencies for $dir"
     mkdir "$staging"
     cp "$dir/Chart.yaml" "$dir/Chart.lock" "$staging/"
@@ -61,14 +77,24 @@ dependencies() {
       [[ -n $repo ]] || continue
       retry helm repo add "$(printf '%s' "$repo" | shasum -a 256 | cut -d ' ' -f 1)" "$repo"
     done <<< "$repos"
-    # Helm checks that Chart.lock matches Chart.yaml before downloading.
-    retry helm dependency build --skip-refresh "$staging"
+    retry build_dependencies "$staging" "$expected"
     store "$staging/charts"
   fi
   mkdir -p "$dir/charts"
   # Helm would also remove outdated dependency archives on a rebuild.
   rm -f "$dir"/charts/*.tgz
   cp "$entry"/*.tgz "$dir/charts/"
+}
+
+download_chart() {
+  local key=$1 repo=$2 name=$3 chart_version=$4 staging=$work/$1
+  shift 4
+  helm pull "$name" --repo "$repo" --version "$chart_version" --destination "$staging" "$@" || return 1
+  if [[ $# -eq 0 ]]; then
+    helm show chart "$staging/"*.tgz >/dev/null
+  else
+    [[ -f $staging/$name/Chart.yaml ]]
+  fi
 }
 
 pull() {
@@ -78,8 +104,7 @@ pull() {
   if ! cached; then
     echo "Fetching Helm chart $name $chart_version"
     mkdir "$staging"
-    retry helm pull "$name" --repo "$repo" --version "$chart_version" --destination "$staging" "$@"
-    if [[ $# -eq 0 ]]; then helm show chart "$staging/"*.tgz >/dev/null; fi
+    retry download_chart "$key" "$repo" "$name" "$chart_version" "$@"
     store "$staging"
   fi
 }
