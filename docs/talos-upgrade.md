@@ -98,16 +98,25 @@ missing, or etcd or Cilium is unhealthy.
 ## Going back
 
 Talos boots the previous version by itself when the new one fails to start; the boot
-menu offers it too. `talosctl -n NODE rollback` returns to the previous version, one step only.
+menu offers it too. `rollback` returns to the previous version, one step only. For the
+worker, any version:
+
+```bash
+talosctl --context admin@homelab-prod -e 10.0.70.11 -n 10.0.70.12 rollback
+```
 
 **A rollback of the control plane is not enough across an etcd minor version.** Talos 1.14
 runs etcd 3.7, and etcd 3.6 cannot open its data. To return to Talos 1.13:
 
-1. Take a new etcd snapshot.
-2. Run `talosctl etcd downgrade validate 3.6`, then `talosctl etcd downgrade enable 3.6`.
-3. Repeat `talosctl etcd status` until `STORAGE` shows 3.6. Rolling back earlier leaves
-   data that etcd 3.6 cannot open.
-4. Run `talosctl rollback` on the control plane.
+```bash
+umask 077
+talosctl --context admin@homelab-prod -e 10.0.70.11 -n 10.0.70.11 etcd snapshot .secrets/etcd-before-downgrade.snapshot
+talosctl --context admin@homelab-prod -e 10.0.70.11 -n 10.0.70.11 etcd downgrade validate 3.6
+talosctl --context admin@homelab-prod -e 10.0.70.11 -n 10.0.70.11 etcd downgrade enable 3.6
+# Repeat until STORAGE shows 3.6. Rolling back earlier leaves data etcd 3.6 cannot open.
+talosctl --context admin@homelab-prod -e 10.0.70.11 -n 10.0.70.11 etcd status
+talosctl --context admin@homelab-prod -e 10.0.70.11 -n 10.0.70.11 rollback
+```
 
 This path is untested on this cluster. If it fails, use the
 [recovery procedure](talos-etcd-recovery.md#recover-the-single-control-plane) on Talos 1.13
