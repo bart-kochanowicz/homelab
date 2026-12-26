@@ -51,6 +51,8 @@ class LiveChangeTests(unittest.TestCase):
                 "helm upgrade --install cilium cilium -n kube-system",
                 "talosctl -n 10.0.70.11 apply-config --file controlplane.yaml",
                 "talosctl etcd defrag",
+                "talosctl -n 10.0.70.11 rollback",
+                "talosctl etcd downgrade enable 3.6",
                 "cilium upgrade",
                 "argocd app sync network-policies",
                 "ansible-playbook playbooks/houston.yml --ask-become-pass",
