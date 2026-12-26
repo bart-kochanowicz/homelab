@@ -854,9 +854,11 @@ kubectl config current-context
 ```
 
 For new Talos machine configurations, use these `talosctl gen config` patch flags
-together with `--talos-version v1.11`. That keeps the single-document format the
-patches and the running nodes use. Without it, `talosctl` 1.14 splits the
-configuration into many documents, rejects `dns.yaml` and conflicts with the others.
+together with `--talos-version v1.11` and `--kubernetes-version` set to the running
+version; the default is the newest Kubernetes the client knows. The first flag keeps
+the single-document format the patches and the running nodes use. Without it,
+`talosctl` 1.14 splits the configuration into many documents, rejects `dns.yaml` and
+conflicts with the other patches.
 Review node-specific disks and interfaces before applying generated configurations.
 
 | Scope / flag | Patch under `talos/patches/` | Purpose |

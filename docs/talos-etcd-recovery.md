@@ -170,6 +170,11 @@ Use the selected `SNAPSHOT_ID`, not an unchecked `latest`. Configure the same
 Restic repository/password on the recovery computer. Extraction and the helper
 etcd run locally, with no network access for the helper container.
 
+Set `etcd_image` to the etcd version the copy was taken with; `versions.txt` in the
+bundle names the Talos version. Talos 1.14.9 runs etcd 3.7.5, and 1.12.12 and 1.13.14 run
+3.6.14. Etcd 3.6 cannot open data written by 3.7, so a 3.6 copy processed with
+the 3.7 image is unusable on Talos 1.13.
+
 ```bash
 set -euo pipefail
 set +x
@@ -204,9 +209,7 @@ compaction invalidate stale Kubernetes watches; Talos's bootstrap API does
 not expose those options. Re-snapshotting produces `recover.snapshot` with a valid
 integrity hash for Talos. Keep this helper isolated and never attach Kubernetes
 to it. On failure, retain the files and inspect only the named helper container.
-Use the Talos, Kubernetes and etcd versions the copy was taken with, and set
-`etcd_image` to that etcd version. Talos 1.11 to 1.13 run etcd 3.6; Talos 1.14 runs 3.7,
-and etcd 3.6 cannot open its data.
+Use the Talos and Kubernetes versions the copy was taken with.
 
 ## Recover the single control plane
 

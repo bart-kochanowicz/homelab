@@ -160,6 +160,7 @@ TALOSCTL_MUTATING = {
     "apply",
     "upgrade",
     "upgrade-k8s",
+    "rollback",
     "reboot",
     "shutdown",
     "bootstrap",
