@@ -19,7 +19,7 @@ approval at that moment.
 ## 3. Houston repository
 
 - [x] 3.1 Add the `vault-backup` user to the `restic_server` checks and `infra/ansible/README.md`; verify with the Ansible syntax check and existing role tests
-- [ ] 3.2 The user generates the repository credentials and seals them (`seal-secret` skill); verify that the file holds only `encryptedData` and `make validate-security` passes
+- [x] 3.2 The user generates the repository credentials and seals them (`seal-secret` skill); verify that the file holds only `encryptedData` and `make validate-security` passes
 
 ## 4. Monitoring
 
