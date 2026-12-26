@@ -58,12 +58,13 @@ vulnerabilities:
       - "pkg:apk/alpine/openssh-keygen@10.3_p1-r1"
     expired_at: 2027-01-31
     statement: "k8up v2.16.1 is the newest release. K8up does not use SSH; restic reaches Houston over HTTPS. OpenSSH client tools only; the image runs no SSH server."
-  # arcadiatechnology/crafty-4:4.11.2; the entries share one package and reason.
+  # arcadiatechnology/crafty-4:4.11.2; the entries share one package and reason,
+  # defined in the first entry.
   - id: CVE-2026-99287
     purls: &crafty_kernel_headers
       - "pkg:deb/ubuntu/linux-libc-dev@6.8.0-155.155"
     expired_at: 2027-01-31
-    statement: &crafty_kernel_headers_reason "Crafty 4.11.2 is the newest release and still ships this. The package holds only Linux header files for compiling software; the flaws are in kernel code, and the container runs on the Talos kernel, which is updated separately."
+    statement: &crafty_kernel_headers_reason "Crafty 4.11.2 is the newest release and still ships this. The package holds only Linux header files for compiling software; the flaws are in kernel code, which the package does not contain. Whether the Talos kernel under the container has them is not checked here."
   - id: CVE-2026-99306
     purls: *crafty_kernel_headers
     expired_at: 2027-01-31
