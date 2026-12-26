@@ -72,6 +72,26 @@ jobs:
           OPENSPEC_VERSION: 2.0.0
         run: npm install --global --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}"
 
+      # Files are stored by pinned version, so an older cache is safe to reuse:
+      # only versions it does not hold are downloaded.
+      - name: Restore validation downloads
+        id: downloads-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/downloads
+          key: validation-downloads-v1-${{ hashFiles('aqua.yaml', 'scripts/validation-downloads.sh', 'system/gateway-api-crds/**', 'system/metallb-crds/**') }}
+          restore-keys: validation-downloads-v1-
+
+      - name: Download CRDs and Kubernetes schemas
+        run: make validation-downloads
+
+      - name: Save validation downloads
+        if: steps.downloads-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/downloads
+          key: ${{ steps.downloads-cache.outputs.cache-primary-key }}
+
       - name: Validate repository
         run: make validate
 

@@ -18,20 +18,21 @@ KUSTOMIZE_DIRS := \
 	system/cert-manager-acme \
 	system/cert-manager-ca \
 	system/cloudflared \
-	system/gateway-api-crds \
 	system/gateways \
 	system/local-path-provisioner \
-	system/metallb-crds \
 	system/metallb-config \
 	system/network-policies
 
 KUSTOMIZE_DIRS += system/sealed-secrets-web
 
+# Kustomizations made only of files on raw.githubusercontent.com.
+REMOTE_CRD_DIRS := system/gateway-api-crds system/metallb-crds
+
 .PHONY: default system validate validate-tools validate-format validate-yaml \
 	validate-python format-python validate-shell validate-kustomize validate-helm validate-kubernetes validate-gateway-api \
 	validate-cert-manager validate-metallb validate-envoy-gateway validate-backups \
 	validate-security validate-terraform-tests validate-terraform-layout validate-workflows validate-monitoring \
-	validate-openspec validate-worker check-openspec-archived image-inventory scan-images validate-dependencies $(PYTHON_TEST_TARGETS)
+	validate-openspec validate-worker validation-downloads check-openspec-archived image-inventory scan-images validate-dependencies $(PYTHON_TEST_TARGETS)
 
 default: system
 
@@ -146,10 +147,19 @@ validate-shell:
 		-not -path '*/charts/*' \
 		-print0 | xargs -0 shellcheck
 
+# CI runs this first and saves the result, so only new versions need GitHub.
+validation-downloads:
+	@set -e; for dir in $(REMOTE_CRD_DIRS); do scripts/validation-downloads.sh crds "$$dir"; done
+	@scripts/validation-downloads.sh schemas
+
 validate-kustomize:
 	@rm -rf .cache/rendered && mkdir -p .cache/rendered
 	@set -e; for dir in $(KUSTOMIZE_DIRS); do \
 		kustomize build "$$dir" > ".cache/rendered/$$(echo "$$dir" | tr / -).yaml"; \
+	done
+	@set -e; for dir in $(REMOTE_CRD_DIRS); do \
+		crds="$$(scripts/validation-downloads.sh crds "$$dir")"; \
+		cp "$$crds" ".cache/rendered/$$(echo "$$dir" | tr / -).yaml"; \
 	done
 	kustomize build --enable-helm system/monitoring > .cache/rendered/system-monitoring.yaml
 	kustomize build --enable-helm system/backup-operator > .cache/rendered/system-backup-operator.yaml
@@ -265,7 +275,10 @@ validate-backups: validate-kustomize
 		-schema-location '.cache/backup-schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' .cache/backup-resources.yaml
 
 validate-kubernetes: validate-kustomize validate-gateway-api validate-cert-manager validate-metallb validate-envoy-gateway validate-backups
-	kubeconform -strict -summary -ignore-missing-schemas .cache/rendered/*.yaml
+	schemas="$$(scripts/validation-downloads.sh schemas)" && \
+		kubeconform -strict -summary -ignore-missing-schemas \
+			-schema-location "$$schemas/{{.ResourceKind}}{{.KindSuffix}}.json" \
+			.cache/rendered/*.yaml
 	kube-linter lint --config .kube-linter.yaml \
 		--ignore-paths '.cache/rendered/helm-cilium.yaml' \
 		--ignore-paths '.cache/rendered/helm-metallb.yaml' \
