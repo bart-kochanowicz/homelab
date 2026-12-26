@@ -1,7 +1,7 @@
 # Talos and etcd recovery
 
 `homelab-prod` has one control plane (`10.0.70.11`) and one worker
-(`10.0.70.12`), running Talos 1.11.1 / Kubernetes 1.34.0 / etcd 3.6.4.
+(`10.0.70.12`), running Talos 1.13.14 / Kubernetes 1.34.0 / etcd 3.6.14.
 An etcd snapshot contains Kubernetes objects and Secrets, including sealing keys.
 It does not contain PVC contents or the Talos configuration needed to rebuild a
 machine. Preserve the snapshot and both complete machine configurations together.
@@ -22,7 +22,8 @@ Kubernetes. Keep a separate offsite copy; Houston is still in the same location.
 
 ## Prepare storage once
 
-Run from this repository in Bash with the tools from `aqua.yaml`, Talos 1.11.1,
+Run from this repository in Bash with the tools from `aqua.yaml`, `talosctl` in the
+version the nodes run,
 SSH access to `houston-01`, and Docker for the offline recovery check.
 The Ansible `storage` role creates the repository directory:
 
@@ -81,6 +82,9 @@ ANSIBLE_CONFIG=infra/ansible/ansible.cfg uv run --locked ansible-playbook \
 The role installs checksum-pinned talosctl plus Debian's restic and ansible-core,
 and completes a verified backup on first installation or service/credential
 changes before enabling the timer. Apply updates while the service is inactive.
+`talos_backup_version` must not be older than the Talos version on the nodes:
+`talosctl` 1.11 returns a Talos 1.12 configuration as an indented text block, which
+the backup rejects. Raise it and apply this role before upgrading the nodes.
 Credential sources are root-owned under `/etc/talos-backup`; systemd supplies private runtime
 copies through `LoadCredential`. The service runs as `capcom`, with writable
 access limited to the repository and `/srv/terraform/talos-backup`. No Kubernetes
@@ -174,7 +178,7 @@ verified_restore=$(mktemp -d "$PWD/.secrets/talos-restore.XXXXXXXX")
 restic dump SNAPSHOT_ID /talos-etcd-recovery.tar > "$verified_restore/recovery.tar"
 tar -xf "$verified_restore/recovery.tar" -C "$verified_restore"
 (cd "$verified_restore" && shasum -a 256 -c SHA256SUMS)
-etcd_image=gcr.io/etcd-development/etcd:v3.6.4
+etcd_image=gcr.io/etcd-development/etcd:v3.6.14
 docker run --rm --network none --mount "type=bind,src=$verified_restore,dst=/recovery" \
   --entrypoint /usr/local/bin/etcdutl "$etcd_image" \
   snapshot restore /recovery/etcd.snapshot --data-dir /recovery/etcd-check \
@@ -195,11 +199,12 @@ docker rm -f "$check_container"
 ```
 
 The first restore checks the snapshot's native hash. The revision bump and
-compaction invalidate stale Kubernetes watches; Talos 1.11's bootstrap API does
+compaction invalidate stale Kubernetes watches; Talos's bootstrap API does
 not expose those options. Re-snapshotting produces `recover.snapshot` with a valid
 integrity hash for Talos. Keep this helper isolated and never attach Kubernetes
 to it. On failure, retain the files and inspect only the named helper container.
-Use matching Talos/Kubernetes versions and etcd tools when recovering older copies.
+Use the Talos, Kubernetes and etcd versions the copy was taken with, and set
+`etcd_image` to that etcd version.
 
 ## Recover the single control plane
 
@@ -263,5 +268,5 @@ use the [application restore procedures](backups.md) for those. Reconcile manual
 bootstrap-managed components and network policies deliberately. Take a new backup
 after successful recovery.
 
-References: [Talos 1.11 recovery](https://docs.siderolabs.com/talos/v1.11/build-and-extend-talos/cluster-operations-and-maintenance/disaster-recovery),
+References: [Talos 1.13 recovery](https://docs.siderolabs.com/talos/v1.13/build-and-extend-talos/cluster-operations-and-maintenance/disaster-recovery),
 [etcd revision bump and compaction](https://etcd.io/docs/v3.6/op-guide/recovery/#restoring-with-revision-bump).
