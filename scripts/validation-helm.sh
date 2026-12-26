@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Keep only chart archives and their integrity records in the CI cache.
+set -euo pipefail
+
+cache=.cache/helm
+mkdir -p "$cache"
+work=$(mktemp -d .cache/helm-work.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+export HELM_REPOSITORY_CONFIG="$PWD/$work/repositories.yaml"
+export HELM_REPOSITORY_CACHE="$PWD/$work/repository"
+export HELM_CONTENT_CACHE="$PWD/$work/content"
+
+retry() {
+  local delay
+  for delay in 2 4; do
+    "$@" && return 0
+    printf 'Retrying Helm download: %s\n' "$*" >&2
+    sleep "$delay"
+  done
+  "$@"
+}
+
+digest() {
+  (cd "$1" && shasum -a 256 ./*.tgz | LC_ALL=C sort | shasum -a 256)
+}
+
+cached() {
+  local sum
+  [[ -f $entry/record ]] && sum=$(digest "$entry" 2>/dev/null) &&
+    [[ $(< "$entry/record") == "$version $sum" ]]
+}
+
+prepare() {
+  local key=$1
+  shift
+  entry=$cache/$key
+  version=$(printf '%s\n' "$@" | shasum -a 256)
+}
+
+store() {
+  local source=$1 sum
+  sum=$(digest "$source")
+  printf '%s %s\n' "$version" "$sum" > "$source/record"
+  if [[ -e $entry ]]; then mv "$entry" "$work/replaced-${entry##*/}"; fi
+  mv "$source" "$entry"
+}
+
+dependencies() {
+  local dir=$1 staging=$work/${1##*/} repo repos
+  prepare "${dir##*/}" "$(shasum -a 256 "$dir/Chart.yaml" "$dir/Chart.lock")"
+  if ! cached; then
+    echo "Fetching Helm dependencies for $dir"
+    mkdir "$staging"
+    cp "$dir/Chart.yaml" "$dir/Chart.lock" "$staging/"
+    repos=$(yq -r '.dependencies[].repository | select(test("^https?://"))' "$staging/Chart.lock" | LC_ALL=C sort -u)
+    while IFS= read -r repo; do
+      [[ -n $repo ]] || continue
+      retry helm repo add "$(printf '%s' "$repo" | shasum -a 256 | cut -d ' ' -f 1)" "$repo"
+    done <<< "$repos"
+    # Helm checks that Chart.lock matches Chart.yaml before downloading.
+    retry helm dependency build --skip-refresh "$staging"
+    store "$staging/charts"
+  fi
+  mkdir -p "$dir/charts"
+  # Helm would also remove outdated dependency archives on a rebuild.
+  rm -f "$dir"/charts/*.tgz
+  cp "$entry"/*.tgz "$dir/charts/"
+}
+
+pull() {
+  local key=$1 repo=$2 name=$3 chart_version=$4 staging=$work/$1
+  prepare "$key" "$repo" "$name" "$chart_version"
+  if ! cached; then
+    echo "Fetching Helm chart $name $chart_version"
+    mkdir "$staging"
+    retry helm pull "$name" --repo "$repo" --version "$chart_version" --destination "$staging"
+    store "$staging"
+  fi
+}
+
+case "$1" in
+  dependencies)
+    shift
+    for dir in "$@"; do dependencies "$dir"; done
+    ;;
+  kustomize)
+    dir=$2
+    spec=$(yq -er '.helmCharts[] | [.repo, .name, .version] | join(" ")' "$dir/kustomization.yaml")
+    while read -r repo name version; do
+      # Kustomize looks for the unpacked chart in charts/<name>-<version>.
+      destination=$dir/charts/$name-$version
+      pull "${dir##*/}-$name" "$repo" "$name" "$version"
+      mkdir -p "$destination"
+      if [[ -e $destination/$name ]]; then mv "$destination/$name" "$work/unpacked-$name"; fi
+      tar -xzf "$entry/"*.tgz -C "$destination"
+    done <<< "$spec"
+    ;;
+  argocd)
+    repo=$(yq -er '.[0].vars.argocd_repo' system/bootstrap.yaml)
+    name=$(yq -er '.[0].vars.argocd_chart' system/bootstrap.yaml)
+    version=$(yq -er '.[0].vars.argocd_version' system/bootstrap.yaml)
+    pull argocd "$repo" "$name" "$version" >&2
+    printf '%s\n' "$entry/"*.tgz
+    ;;
+esac

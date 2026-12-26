@@ -88,11 +88,11 @@ validate-format: validate-terraform-layout
 	@for file in terraform/*.tfbackend terraform/*/*.tfvars.example; do \
 		terraform fmt -check - < "$$file" || exit 1; \
 	done
-	terraform -chdir=terraform/cloudflare init -backend=false -input=false -lockfile=readonly
+	scripts/validation-terraform-init.sh terraform/cloudflare
 	terraform -chdir=terraform/cloudflare validate -no-color
-	terraform -chdir=terraform/unifi init -backend=false -input=false -lockfile=readonly
+	scripts/validation-terraform-init.sh terraform/unifi
 	terraform -chdir=terraform/unifi validate -no-color
-	terraform -chdir=terraform/crafty init -backend=false -input=false -lockfile=readonly
+	scripts/validation-terraform-init.sh terraform/crafty
 	terraform -chdir=terraform/crafty validate -no-color
 	terraform -chdir=terraform/examples/garage-backend init -backend=false -input=false
 	terraform -chdir=terraform/examples/garage-backend validate -no-color
@@ -161,59 +161,33 @@ validate-kustomize:
 		crds="$$(scripts/validation-downloads.sh crds "$$dir")"; \
 		cp "$$crds" ".cache/rendered/$$(echo "$$dir" | tr / -).yaml"; \
 	done
+	scripts/validation-helm.sh kustomize system/monitoring
 	kustomize build --enable-helm system/monitoring > .cache/rendered/system-monitoring.yaml
+	scripts/validation-helm.sh kustomize system/backup-operator
 	kustomize build --enable-helm system/backup-operator > .cache/rendered/system-backup-operator.yaml
 	helm lint system/backups
 	helm template backups system/backups --namespace monitoring > .cache/rendered/system-backups.yaml
-	helm repo add --force-update grafana https://grafana.github.io/helm-charts >/dev/null
-	helm repo add --force-update grafana-community https://grafana-community.github.io/helm-charts >/dev/null
-	helm dependency build --skip-refresh system/logging
+	scripts/validation-helm.sh dependencies system/logging
 	helm lint system/logging
 	helm template logging system/logging --namespace monitoring > .cache/rendered/system-logging.yaml
 	@# The bootstrap playbook installs ArgoCD. Its rendering stays outside
 	@# .cache/rendered, which the Kubernetes schema and lint checks read.
 	yq -e '.[0].tasks[] | .["kubernetes.core.helm"] | select(.values != null) | .values' \
 		system/bootstrap.yaml > .cache/argocd-values.yaml
-	@set -e; for attempt in 1 2 3; do \
-		if helm template "$$(yq '.[0].vars.argocd_release' system/bootstrap.yaml)" \
-			"$$(yq '.[0].vars.argocd_chart' system/bootstrap.yaml)" \
-			--repo "$$(yq '.[0].vars.argocd_repo' system/bootstrap.yaml)" \
-			--version "$$(yq '.[0].vars.argocd_version' system/bootstrap.yaml)" \
+	@chart="$$(scripts/validation-helm.sh argocd)" && \
+		helm template "$$(yq '.[0].vars.argocd_release' system/bootstrap.yaml)" "$$chart" \
 			--namespace "$$(yq '.[0].vars.argocd_namespace' system/bootstrap.yaml)" \
-			--values .cache/argocd-values.yaml > .cache/argocd.yaml; then break; fi; \
-		if [ "$$attempt" -eq 3 ]; then exit 1; fi; \
-		echo "retrying: helm template argocd" >&2; sleep "$$((attempt * 2))"; \
-	done
+			--values .cache/argocd-values.yaml > .cache/argocd.yaml
+
+HELM_WRAPPERS := system/cert-manager:cert-manager system/cilium:kube-system \
+	system/envoy-gateway:envoy-gateway-system system/envoy-gateway-crds:argocd \
+	system/metallb:metallb-system system/home-assistant-reloader:home-assistant \
+	system/n8n-reloader:n8n system/sealed-secrets:sealed-secrets system/vault:vault
 
 validate-helm: validate-kustomize
-	@set -e; retry() { \
-		for attempt in 1 2 3; do \
-			"$$@" && return 0; \
-			if [ "$$attempt" -lt 3 ]; then \
-				echo "retrying: $$*" >&2; \
-				sleep "$$((attempt * 2))"; \
-			fi; \
-		done; \
-		return 1; \
-	}; \
-	retry helm repo add --force-update jetstack https://charts.jetstack.io >/dev/null; \
-	retry helm repo add --force-update cilium https://helm.cilium.io/ >/dev/null; \
-	retry helm repo add --force-update sealed-secrets https://bitnami.github.io/sealed-secrets >/dev/null; \
-	retry helm repo add --force-update metallb https://metallb.github.io/metallb >/dev/null; \
-	retry helm repo add --force-update stakater https://stakater.github.io/stakater-charts >/dev/null; \
-	retry helm repo add --force-update hashicorp https://helm.releases.hashicorp.com >/dev/null; \
-	for spec in \
-		system/cert-manager:cert-manager \
-		system/cilium:kube-system \
-		system/envoy-gateway:envoy-gateway-system \
-		system/envoy-gateway-crds:argocd \
-		system/metallb:metallb-system \
-		system/home-assistant-reloader:home-assistant \
-		system/n8n-reloader:n8n \
-		system/sealed-secrets:sealed-secrets \
-		system/vault:vault; do \
+	scripts/validation-helm.sh dependencies $(foreach wrapper,$(HELM_WRAPPERS),$(word 1,$(subst :, ,$(wrapper))))
+	@set -e; for spec in $(HELM_WRAPPERS); do \
 		dir="$${spec%%:*}"; namespace="$${spec##*:}"; \
-		retry helm dependency build "$$dir" >/dev/null; \
 		helm lint "$$dir"; \
 		helm_args=(); if [ "$$dir" = system/vault ]; then helm_args+=(--skip-tests); fi; \
 		helm template validation "$$dir" --namespace "$$namespace" "$${helm_args[@]}" \
