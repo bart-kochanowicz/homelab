@@ -65,6 +65,13 @@ the current upstream commit:
 git ls-remote https://github.com/yannh/kubernetes-json-schema refs/heads/master
 ```
 
+## Helm charts and Terraform providers
+
+Validation reuses charts in `.cache/helm` while their pinned inputs and content
+checksums match. CI also restores locked Terraform provider packages into a
+local mirror. Terraform checks them against each root's `.terraform.lock.hcl`
+and retries from its configured sources if the mirror is missing or unusable.
+
 ## VS Code
 
 Install the workspace's recommended Python, Pylance and Ruff extensions, then

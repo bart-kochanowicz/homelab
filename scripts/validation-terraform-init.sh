@@ -7,16 +7,39 @@ if [[ -z ${VALIDATION_TERRAFORM_MIRROR:-} ]]; then
   exec "${init[@]}"
 fi
 
-mirror=$VALIDATION_TERRAFORM_MIRROR/${root##*/}
-if [[ -d $mirror ]] && "${init[@]}" "-plugin-dir=$mirror"; then
+mkdir -p "$VALIDATION_TERRAFORM_MIRROR"
+cache=$(cd "$VALIDATION_TERRAFORM_MIRROR" && pwd -P)
+mirror=$cache/${root##*/}
+executable_packages() {
+  local provider
+  for provider in "$mirror"/*/*/*/*/*/terraform-provider-*; do
+    [[ -f $provider && -x $provider ]] || return 1
+  done
+}
+
+if executable_packages && "${init[@]}" "-plugin-dir=$mirror"; then
   exit 0
 fi
 echo "Installing locked providers for $root from the configured sources"
+
+data_dir=${TF_DATA_DIR:-.terraform}
+if [[ $data_dir != /* ]]; then data_dir=$root/$data_dir; fi
+source=$data_dir/providers
+# Terraform's direct installer will not overwrite symlinks left by a mirror
+# init. Remove only links into this validation mirror.
+for package in "$source"/*/*/*/*/*; do
+  if [[ -L $package && $(readlink "$package") == "$mirror/"* ]]; then
+    unlink "$package"
+  fi
+done
 "${init[@]}"
-# Copy only provider packages, dereferencing Terraform's plugin cache links.
-# The built-in terraform provider has no package.
-source=$root/.terraform/providers
+
+# Copy only installed providers, dereferencing any CLI plugin cache links.
 if [[ -d $source ]]; then
-  mkdir -p "$mirror"
-  cp -RL "$source/." "$mirror/"
+  work=$(mktemp -d "$cache/.update.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  mkdir "$work/providers"
+  cp -RL "$source/." "$work/providers/"
+  if [[ -d $mirror ]]; then mv "$mirror" "$work/replaced"; fi
+  mv "$work/providers" "$mirror"
 fi

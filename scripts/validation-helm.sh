@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keep only chart archives and their integrity records in the CI cache.
+# Keep only charts and their integrity records in the CI cache.
 set -euo pipefail
 
 cache=.cache/helm
@@ -20,9 +20,13 @@ retry() {
   "$@"
 }
 
-digest() {
-  (cd "$1" && shasum -a 256 ./*.tgz | LC_ALL=C sort | shasum -a 256)
-}
+digest() (
+  [[ -d $1 && ! -L $1 ]] || return 1
+  cd "$1" || return 1
+  [[ -z $(find . ! -type f ! -type d -print -quit) ]] || return 1
+  find . -type f ! -path './record' -print0 |
+    LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256
+)
 
 cached() {
   local sum
@@ -69,11 +73,13 @@ dependencies() {
 
 pull() {
   local key=$1 repo=$2 name=$3 chart_version=$4 staging=$work/$1
-  prepare "$key" "$repo" "$name" "$chart_version"
+  shift 4
+  prepare "$key" "$repo" "$name" "$chart_version" "$@"
   if ! cached; then
     echo "Fetching Helm chart $name $chart_version"
     mkdir "$staging"
-    retry helm pull "$name" --repo "$repo" --version "$chart_version" --destination "$staging"
+    retry helm pull "$name" --repo "$repo" --version "$chart_version" --destination "$staging" "$@"
+    if [[ $# -eq 0 ]]; then helm show chart "$staging/"*.tgz >/dev/null; fi
     store "$staging"
   fi
 }
@@ -89,10 +95,10 @@ case "$1" in
     while read -r repo name version; do
       # Kustomize looks for the unpacked chart in charts/<name>-<version>.
       destination=$dir/charts/$name-$version
-      pull "${dir##*/}-$name" "$repo" "$name" "$version"
+      pull "${dir##*/}-$name" "$repo" "$name" "$version" --untar
       mkdir -p "$destination"
       if [[ -e $destination/$name ]]; then mv "$destination/$name" "$work/unpacked-$name"; fi
-      tar -xzf "$entry/"*.tgz -C "$destination"
+      cp -R "$entry/$name" "$destination/"
     done <<< "$spec"
     ;;
   argocd)
