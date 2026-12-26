@@ -497,7 +497,10 @@ def ssh_remote_command(args: list[str]) -> str:
 
 
 def check_tool(tool: str, args: list[str], cwd: str) -> Decision | None:
-    if any(word.endswith("vault-backup-access.sh") for word in (tool, *args[:1])):
+    script = next((arg for arg in args if not arg.startswith("-")), "")
+    if tool == "vault-backup-access.sh" or (
+        tool in SHELLS and script.endswith("vault-backup-access.sh")
+    ):
         return ask("The script changes how the backup signs in to Vault.")
     if tool == "terraform":
         return check_terraform(args)

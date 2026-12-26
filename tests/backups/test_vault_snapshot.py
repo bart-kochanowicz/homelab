@@ -154,8 +154,18 @@ class VaultSnapshotTests(PvcBackupTestCase):
         )
         self.assertEqual(vault["ports"], [{"protocol": "TCP", "port": 8200}])
 
-        policies = yaml.safe_load_all(
-            (ROOT / "system/network-policies/vault.yaml").read_text()
+        policies = list(
+            yaml.safe_load_all(
+                (ROOT / "system/network-policies/vault.yaml").read_text()
+            )
+        )
+        self.assertIn(
+            {"podSelector": {}, "policyTypes": ["Ingress", "Egress"]},
+            [
+                item["spec"]
+                for item in policies
+                if item["metadata"]["namespace"] == "vault-backup"
+            ],
         )
         ingress = next(
             item["spec"]

@@ -51,3 +51,7 @@ changes; until then backups fail and raise an alert.
 
 To withdraw the access, sign in to Vault and run
 `vault auth disable kubernetes-backup` and `vault policy delete raft-snapshot`.
+To remove the backup itself, first delete its definition, credentials, network
+rules and alerts and sync them with pruning. Remove the `vault-backup` namespace and
+its ArgoCD project destinations only in a later change: ArgoCD ignores resources in
+a namespace its project no longer allows, so the schedule would keep running.

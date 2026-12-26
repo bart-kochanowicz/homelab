@@ -30,8 +30,8 @@ change PVC ownership.
 Vault's backup runs in its own `vault-backup` namespace, because K8up may execute
 commands in every pod of a namespace it backs up. It never touches Vault's volumes.
 The preparation pod signs in with a short-lived service account token, asks Vault
-for a Raft snapshot and checks that the file is complete. A sealed Vault fails the backup and raises the backup alert;
-unseal it and start a new backup. The Vault role is set up with
+for a Raft snapshot and checks that the file is complete. A sealed Vault fails the
+backup and raises the backup alert; unseal it and start a new backup. The Vault role is set up with
 `scripts/vault-backup-access.sh`; see [Vault](../system/vault/README.md#backup-access).
 Audit logs are not included. Vault keeps the snapshot encrypted, but a snapshot
 together with enough unseal shares opens every secret: never store shares on
