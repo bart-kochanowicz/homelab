@@ -104,6 +104,10 @@
   changed_when: false
   when: not ansible_check_mode
 
+# A later restart would cancel a job that the runner has already picked up.
+- name: Apply unit changes before the runner takes jobs
+  ansible.builtin.meta: flush_handlers
+
 - name: Enable and start the registered runner
   ansible.builtin.systemd_service:
     name: github-runner.service

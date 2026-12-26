@@ -108,15 +108,35 @@ unset GITHUB_RUNNER_REGISTRATION_TOKEN
 Existing registrations need no token. Check `github-runner.service` and the
 runner's online status in GitHub if registration is incomplete.
 
-GitHub rejects outdated runners. The service then exits cleanly, so systemd does
-not restart it, Terraform jobs stay queued and the journal says
-`Runner version ... is deprecated and cannot receive messages`. Update
-`github_runner_version` and both checksums in
-[houston-01.yml](inventory/host_vars/houston-01.yml): the archive checksum is in the
-release notes, the binary one is the SHA-256 of `bin/Runner.Listener` in that archive.
+GitHub rejects outdated runners; [update within 63 days](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners)
+of a newer release. After that the service exits cleanly, so systemd does not
+restart it, Terraform jobs stay queued and the journal says
+`Runner version ... is deprecated and cannot receive messages`. Check the
+installed version's `runtime_deprecates_at`:
 
-For a version change, stop and unregister the idle runner, then apply the new pin
-with a fresh token. Follow [GitHub's runner update requirements](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners).
+```bash
+gh api repos/bart-kochanowicz/homelab-automation/actions/runners/deprecations/<version>
+```
+
+To change the version:
+
+1. Update `github_runner_version` and both checksums in
+   [houston-01.yml](inventory/host_vars/houston-01.yml), and the table above. The
+   archive checksum is in the release notes; the binary one is the SHA-256 of
+   `bin/Runner.Listener` in that archive.
+2. When no job is running, stop and unregister the old runner on Houston. Enter a
+   removal token from the runner's **Remove** dialog in GitHub; it is not the
+   registration token. If the old version is already rejected, remove `houston-01`
+   in that dialog instead.
+
+   ```bash
+   sudo systemctl stop github-runner.service
+   sudo -u runner-svc env HOME=/srv/terraform/runner/home TMPDIR=/srv/terraform/runner/tmp \
+     bash -c 'cd /srv/terraform/runner/app-<old-version> && ./config.sh remove'
+   ```
+
+3. Apply the role with a new registration token, as above. Registration fails
+   while GitHub still lists a runner named `houston-01`.
 
 ## Application backup storage
 
