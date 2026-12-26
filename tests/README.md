@@ -48,10 +48,10 @@ Node.js: `make validate-worker`.
 ## Downloaded CRDs and schemas
 
 `scripts/validation-downloads.sh` downloads the Gateway API and MetalLB CRDs and
-the Kubernetes JSON schemas used by kubeconform. It retries for about two and a
-half minutes, then fails validation. Results are stored in `.cache/downloads` by
-pinned version, so later runs reuse them; CI caches the directory too.
-`make validation-downloads` fetches them without validating.
+the Kubernetes JSON schemas used by kubeconform. A failed download is retried five
+times over about two and a half minutes, then validation fails. Results are kept in
+`.cache/downloads` and reused while their pinned version and content match; CI
+caches the directory too. `make validation-downloads` fetches them without validating.
 
 To update the CRDs, change the version in `system/gateway-api-crds/kustomization.yaml`
 or `system/metallb-crds/kustomization.yaml`; the next run downloads it.

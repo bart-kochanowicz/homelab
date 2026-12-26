@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Download the third-party files `make validate` checks against and print their
-# path. Downloads are retried, then kept in .cache/downloads under the pinned
-# version they came from, so later runs need no network.
+# path. Downloads are retried, then kept in .cache/downloads, so later runs need
+# no network until a pinned version changes.
 #
 #   validation-downloads.sh crds DIR   render a kustomization of remote CRDs
 #   validation-downloads.sh schemas    fetch the Kubernetes JSON schemas
@@ -14,7 +14,6 @@ SCHEMAS_COMMIT=d1c4696e4196b30341bd6831f1eaead0585ce936
 SCHEMAS_DIRECTORY=master-standalone-strict
 
 read -ra delays <<< "${VALIDATION_RETRY_DELAYS:-5 10 20 40 80}"
-downloads=.cache/downloads
 
 retry() {
   local delay
@@ -26,48 +25,79 @@ retry() {
   "$@"
 }
 
+digest() {
+  (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256)
+}
+
+# An incomplete schema directory would make kubeconform skip checks. Use stored
+# files only while they match the version and content recorded after download.
+current() {
+  [[ -d $result && -f $result.record ]] &&
+    [[ $(< "$result.record") == "$version $(digest "$result")" ]]
+}
+
+# Move the files downloaded to $work/files into place, then record them.
+store() {
+  local sum
+  sum=$(digest "$work/files")
+  if [[ -e $result ]]; then mv "$result" "$work/replaced"; fi
+  mkdir -p "$(dirname "$result")"
+  mv "$work/files" "$result"
+  printf '%s %s\n' "$version" "$sum" > "$result.record"
+  current || { echo "$result changed while it was being stored" >&2; exit 1; }
+}
+
 # One commit is fetched, so Git verifies every file against the pinned hash. A
 # file missing from the result is missing upstream, never a failed download.
 fetch_schemas() {
-  local clone=$1
+  local clone=$work/clone
   git init --quiet "$clone" &&
     git -C "$clone" config remote.origin.url "$SCHEMAS_REPOSITORY" &&
+    git -C "$clone" config http.lowSpeedLimit 1000 &&
+    git -C "$clone" config http.lowSpeedTime 30 &&
     git -C "$clone" sparse-checkout set --no-cone "/$SCHEMAS_DIRECTORY/" &&
     git -C "$clone" fetch --quiet --depth 1 --filter=tree:0 origin "$SCHEMAS_COMMIT" &&
     git -C "$clone" checkout --quiet --force "$SCHEMAS_COMMIT"
 }
 
+# Hooks and `git rebase --exec` export GIT_DIR, which would point the commands
+# above at the caller's repository.
+while IFS= read -r variable; do
+  unset "$variable"
+done < <(git rev-parse --local-env-vars)
 export GIT_TERMINAL_PROMPT=0
+
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# Work directories are left to the system's temporary file cleanup.
 case "${1:-} $#" in
   'crds 2')
     # Only kustomization.yaml identifies the result: these directories may not
     # use other local files (tests/test_ci.py checks this).
-    version=$(kustomize version)
-    key=$({ printf '%s\n' "$version"; cat "$2/kustomization.yaml"; } | git hash-object --stdin)
-    result=$downloads/crds/$(basename "$2")-$key.yaml
-    if [[ ! -s $result ]]; then
-      mkdir -p "$downloads/crds"
-      retry kustomize build "$2" --output "$result.partial"
-      mv "$result.partial" "$result"
+    kustomize_version=$(kustomize version)
+    version=$({ printf '%s\n' "$kustomize_version"; cat "$2/kustomization.yaml"; } | shasum -a 256)
+    result=.cache/downloads/$(basename "$2")
+    if ! current; then
+      work=$(mktemp -d)
+      mkdir "$work/files"
+      retry kustomize build "$2" --output "$work/files/crds.yaml"
+      store
     fi
+    printf '%s\n' "$result/crds.yaml"
     ;;
   'schemas 1')
-    result=$downloads/schemas/$SCHEMAS_COMMIT
-    if [[ ! -d $result ]]; then
-      # The clone is twice the size of the schemas; leave it to the system's
-      # temporary file cleanup.
-      clone=$(mktemp -d)
-      retry fetch_schemas "$clone"
-      mkdir -p "$result.partial"
-      cp -R "$clone/$SCHEMAS_DIRECTORY/." "$result.partial/"
-      mv "$result.partial" "$result"
+    version=$SCHEMAS_COMMIT
+    result=.cache/downloads/schemas
+    if ! current; then
+      work=$(mktemp -d)
+      retry fetch_schemas
+      mv "$work/clone/$SCHEMAS_DIRECTORY" "$work/files"
+      store
     fi
+    printf '%s\n' "$result"
     ;;
   *)
     echo "usage: $0 crds DIR | schemas" >&2
     exit 2
     ;;
 esac
-printf '%s\n' "$result"
