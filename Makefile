@@ -1,6 +1,7 @@
 SHELL := /bin/bash
 
 PYTHON_TEST_JOBS ?= 3
+IMAGE_SCAN_RETRY_DELAYS ?= 5 15 45
 OPENSPEC_VERSION := 2.0.0
 export OPENSPEC_TELEMETRY := 0
 export OPENSPEC_NO_UPDATE_CHECK := 1
@@ -278,15 +279,27 @@ image-inventory: validate-kustomize validate-helm
 	@test -s .cache/image-scan/images.txt
 	@cat .cache/image-scan/images.txt
 
+# Findings do not fail `trivy image`; a failure means the image was not scanned.
 scan-images: image-inventory
 	@set -eu; mkdir -p .cache/image-scan/reports; failed=0; index=0; \
+	scan() { \
+		trivy image --config .trivy-images.yaml --ignorefile .trivyignore-images.yaml \
+			--image-src remote --platform linux/amd64 --scanners vuln \
+			--ignore-unfixed --severity HIGH,CRITICAL --timeout 10m \
+			--format json --output "$$report.json" "$$image"; \
+	}; \
+	scan_with_retries() { \
+		for delay in $(IMAGE_SCAN_RETRY_DELAYS); do \
+			if scan; then return 0; fi; \
+			printf 'Retrying in %ss: %s\n' "$$delay" "$$image" >&2; \
+			sleep "$$delay"; \
+		done; \
+		scan; \
+	}; \
 	while IFS= read -r image; do \
 		index=$$((index + 1)); report=".cache/image-scan/reports/$$index"; \
 		printf '\nScanning %s\n' "$$image"; \
-		if trivy image --config .trivy-images.yaml --ignorefile .trivyignore-images.yaml \
-			--image-src remote --platform linux/amd64 --scanners vuln \
-			--ignore-unfixed --severity HIGH,CRITICAL --timeout 10m \
-			--format json --output "$$report.json" "$$image"; then \
+		if scan_with_retries; then \
 			if ! trivy convert --format table --output "$$report.txt" "$$report.json"; then failed=1; fi; \
 			if ! trivy convert --format table --severity CRITICAL --exit-code 1 "$$report.json"; then failed=1; fi; \
 		else \

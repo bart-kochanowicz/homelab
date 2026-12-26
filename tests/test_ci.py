@@ -171,6 +171,81 @@ class ToolInstallationTests(unittest.TestCase):
                 self.assertEqual("sqlite-install" in executed, tool != "sqlite-update")
 
 
+class ImageScanTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="homelab-image-scan-")
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        shutil.copyfile(ROOT / "Makefile", self.root / "Makefile")
+        inventory = self.root / ".cache/image-scan/images.txt"
+        inventory.parent.mkdir(parents=True)
+        inventory.write_text("first\nsecond\nthird\n")
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        trivy = self.bin / "trivy"
+        trivy.write_text(
+            f"#!{sys.executable}\n"
+            + textwrap.dedent("""\
+                import json, os, sys
+                from pathlib import Path
+                command, target = sys.argv[1], sys.argv[-1]
+                if command == "image":
+                    with Path("scans").open("a") as log:
+                        log.write(target + "\\n")
+                    attempts = Path("scans").read_text().splitlines().count(target)
+                    if attempts <= json.loads(os.environ["FAILURES"]).get(target, 0):
+                        sys.exit(1)
+                    output = sys.argv[sys.argv.index("--output") + 1]
+                    Path(output).write_text(target)
+                elif "--exit-code" in sys.argv:
+                    sys.exit(Path(target).read_text() == os.environ["CRITICAL"])
+                """)
+        )
+        trivy.chmod(0o755)
+
+    def scan(
+        self, failures: dict[str, int], critical: str = ""
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [
+                "make",
+                "--old-file=image-inventory",
+                "scan-images",
+                "IMAGE_SCAN_RETRY_DELAYS=0 0",
+            ],
+            cwd=self.root,
+            env=os.environ
+            | {
+                "PATH": str(self.bin) + os.pathsep + os.environ["PATH"],
+                "FAILURES": json.dumps(failures),
+                "CRITICAL": critical,
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def scans(self) -> list[str]:
+        return (self.root / "scans").read_text().splitlines()
+
+    def test_a_brief_registry_failure_is_retried(self):
+        result = self.scan({"second": 2})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.scans(), ["first", "second", "second", "second", "third"])
+        self.assertNotIn("Scan failed", result.stderr)
+
+    def test_an_image_that_never_scans_fails_after_the_others_are_scanned(self):
+        result = self.scan({"second": 99})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.scans(), ["first", "second", "second", "second", "third"])
+        self.assertIn("Scan failed: second", result.stderr)
+
+    def test_critical_findings_fail_without_a_retry(self):
+        result = self.scan({}, critical="second")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.scans(), ["first", "second", "third"])
+
+
 class ValidationDownloadTests(unittest.TestCase):
     """Downloads are retried, checked on every use, and never become a skip."""
 
