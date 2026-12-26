@@ -170,6 +170,18 @@ run "local_authentication" {
   }
 }
 
+run "site_settings" {
+  command = plan
+
+  assert {
+    condition = (
+      unifi_setting.site.site == var.controller.site &&
+      unifi_setting.site.mgmt.auto_upgrade.enabled == false
+    )
+    error_message = "Automatic device updates must stay off: a switch restart disconnects both cluster nodes."
+  }
+}
+
 run "reject_duplicate_infrastructure_mac" {
   command = plan
   variables {

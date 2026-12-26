@@ -127,7 +127,7 @@ within ten minutes of losing the worker, the power or the internet connection.
 | 2 | **Test the heartbeat.** Run the trial alarm, time the email, and repeat after changes to alert delivery | Proves that action 1 works | Done on 2026-12-23: the alarm email arrived about six minutes after the signals stopped |
 | 3 | **Tunnel notification.** Enable Cloudflare's tunnel health notification, if the account's plan offers it | Independent second signal | To do |
 | 4 | Admit DHCP replies from the router in `homelab-host-firewall`, with a regression test | Prevents this failure | Done and synced on 2026-12-23; the real node is tested by action 6 |
-| 5 | Turn off automatic UniFi updates, or move them to a time when someone can react. Check both nodes afterwards | Prevents unattended network restarts | Device updates turned off in [Terraform](../../terraform/unifi/README.md#firmware-updates) on 2026-12-26 |
+| 5 | Turn off automatic UniFi updates, or move them to a time when someone can react. Check both nodes afterwards | Prevents unattended network restarts | Device updates: off once the `unifi` plan with [this setting](../../terraform/unifi/README.md#firmware-updates) is applied. The gateway's own updates: to do |
 | 6 | Verify action 4 with a planned link drop on the worker while someone is at the machine | Proves the fix on the real node | To do |
 | 7 | Add a way to power-cycle the worker remotely, for example a smart plug that does not depend on Home Assistant, with the BIOS set to start after power loss | Shortens repair | To do |
 | 8 | Consider static node addresses in Talos instead of DHCP | Removes the dependency on DHCP | To decide |
