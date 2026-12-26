@@ -1015,7 +1015,7 @@ server. Disable local admin again after recovery.
 ## Backups and storage
 
 [Application backups](backups.md) use K8up and encrypted restic repositories on
-Houston's SSD. HA, n8n and Grafana are copied daily without stopping applications;
+Houston's SSD. HA, n8n, Grafana and Vault are copied daily without stopping applications;
 the Crafty panel is copied weekly. Minecraft ATM10 8.3 has a separate weekly ZIP
 backup on the worker's SATA disk; the game stops during that copy.
 The backup guide lists sources, schedules, retention, credentials and restore

@@ -35,6 +35,39 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  name: default-deny
+  namespace: vault-backup
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# The preparation pod's own policy is in system/backups/templates/resources.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backup
+  namespace: vault
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: vault
+      component: server
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vault-backup
+          podSelector:
+            matchLabels:
+              k8up.io/preBackupPod: application-backup
+      ports:
+        - protocol: TCP
+          port: 8200
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
   name: allow-oidc
   namespace: vault
 spec:

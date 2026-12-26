@@ -299,6 +299,37 @@ tests:
           - labels: 'ALERTS{alertname="HoustonPvcBackupFailed",alertstate="firing",namespace="crafty-controller",severity="critical"}'
             value: 1
 
+  - name: A sealed Vault fails its backup and a lost Vault backup becomes stale
+    interval: 1m
+    input_series:
+      - series: 'k8up_backup_condition_transition_time_seconds{namespace="vault-backup",name="success",type="Completed",status="True",reason="Succeeded"}'
+        values: '60+0x2280'
+      - series: 'k8up_backup_condition_transition_time_seconds{namespace="vault-backup",name="sealed",type="PreBackupPodReady",status="False",reason="Failed"}'
+        values: '120+0x10'
+    promql_expr_test:
+      - expr: ALERTS{alertname="HoustonPvcBackupFailed",alertstate="firing"}
+        eval_time: 6m
+        exp_samples:
+          - labels: 'ALERTS{alertname="HoustonPvcBackupFailed",alertstate="firing",namespace="vault-backup",severity="critical"}'
+            value: 1
+      - expr: ALERTS{alertname="HoustonPvcBackupStale",alertstate="firing"}
+        eval_time: 38h
+        exp_samples:
+          - labels: 'ALERTS{alertname="HoustonPvcBackupStale",alertstate="firing",namespace="vault-backup",severity="warning"}'
+            value: 1
+
+  - name: A Vault backup namespace without any backup raises the missing alert
+    interval: 1m
+    input_series:
+      - series: 'kube_namespace_created{namespace="vault-backup"}'
+        values: '1+0x1500'
+    promql_expr_test:
+      - expr: ALERTS{alertname="HoustonPvcBackupMissing",alertstate="firing"}
+        eval_time: 25h
+        exp_samples:
+          - labels: 'ALERTS{alertname="HoustonPvcBackupMissing",alertstate="firing",namespace="vault-backup",severity="warning"}'
+            value: 1
+
   - name: Unfinished backup requests cannot disappear behind absent Job metrics
     interval: 1m
     input_series:

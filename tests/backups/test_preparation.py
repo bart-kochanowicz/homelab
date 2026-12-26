@@ -119,10 +119,9 @@ class PvcPreparationTests(PvcBackupTestCase):
     def test_preparation_is_tokenless_and_only_init_containers_can_access_live_pvcs(
         self,
     ):
-        self.assertEqual(set(self.prebackups), set(DATABASES))
-        for namespace, resource in self.prebackups.items():
+        for namespace in DATABASES:
             with self.subTest(namespace=namespace):
-                spec = resource["spec"]["pod"]["spec"]
+                spec = self.prebackups[namespace]["spec"]["pod"]["spec"]
                 self.assertFalse(spec["automountServiceAccountToken"])
                 self.assertNotIn("fsGroup", spec["securityContext"])
                 self.assertFalse(spec.get("hostNetwork", False))

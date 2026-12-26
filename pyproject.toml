@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 [dependency-groups]
 dev = [
   "ansible-core==2.19.11",
+  "cryptography>=50,<51",
   "pillow==13.0.0",
   "pyright[nodejs]==1.1.414",
   "PyYAML>=6,<7",

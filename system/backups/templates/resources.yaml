@@ -1,5 +1,6 @@
-{{- range $app := .Values.applications }}
-{{- $databases := concat (list $app.database) ($app.additionalDatabases | default list) }}
+{{- range $app := concat .Values.applications (list .Values.vault | compact) }}
+{{- $isVault := hasKey $app "address" }}
+{{- $archive := ternary "vault.snap" "application.tar" $isVault }}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -16,8 +17,8 @@ metadata:
   labels:
     app.kubernetes.io/part-of: homelab-backup
 spec:
-  backupCommand: cat /staging/application.tar
-  fileExtension: .tar
+  backupCommand: cat /staging/{{ $archive }}
+  fileExtension: {{ ext $archive }}
   pod:
     spec:
       serviceAccountName: backup-reader
@@ -30,6 +31,26 @@ spec:
           type: RuntimeDefault
       initContainers:
       - name: prepare
+{{- if $isVault }}
+        image: {{ $.Values.images.vault }}
+        command:
+        - /bin/sh
+        - -ec
+        args:
+        - |
+          rm -f /staging/vault.snap /staging/unchecked.snap
+          VAULT_TOKEN="$(vault write -field=token auth/kubernetes-backup/login role=raft-snapshot jwt=@/identity/token)"
+          export VAULT_TOKEN
+          vault operator raft snapshot save /staging/unchecked.snap
+          vault operator raft snapshot inspect /staging/unchecked.snap >/dev/null
+          mv /staging/unchecked.snap /staging/vault.snap
+        env:
+        - name: VAULT_ADDR
+          value: {{ $app.address }}
+        - name: VAULT_TLS_SERVER_NAME
+          value: {{ $app.tlsServerName }}
+{{- else }}
+{{- $databases := concat (list $app.database) ($app.additionalDatabases | default list) }}
         image: {{ $.Values.images.sqlite }}
         command:
         - /bin/sh
@@ -42,6 +63,7 @@ spec:
           sqlite3 -readonly -bail -cmd '.timeout 60000' /data/{{ $database }} '.backup /staging/{{ $database }}'
 {{- end }}
           tar -C /staging -cf /staging/application.tar files.tar{{ range $database := $databases }} {{ $database }}{{ end }}
+{{- end }}
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -55,14 +77,20 @@ spec:
             ephemeral-storage: 64Mi
           limits:
             cpu: '1'
-            memory: 128Mi
+            memory: {{ ternary "256Mi" "128Mi" $isVault }}
             ephemeral-storage: 4Gi
         volumeMounts:
+{{- if $isVault }}
+        - name: identity
+          mountPath: /identity
+          readOnly: true
+{{- else }}
         - name: data
           mountPath: /data
           readOnly: true
 {{- with $app.subPath }}
           subPath: {{ . }}
+{{- end }}
 {{- end }}
         - name: staging
           mountPath: /staging
@@ -90,17 +118,27 @@ spec:
             command:
             - test
             - -s
-            - /staging/application.tar
+            - /staging/{{ $archive }}
           periodSeconds: 5
         volumeMounts:
         - name: staging
           mountPath: /staging
           readOnly: true
       volumes:
+{{- if $isVault }}
+      - name: identity
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: vault
+              expirationSeconds: 600
+              path: token
+{{- else }}
       - name: data
         persistentVolumeClaim:
           claimName: {{ $app.pvc }}
           readOnly: true
+{{- end }}
       - name: staging
         emptyDir:
           sizeLimit: 4Gi
@@ -276,7 +314,34 @@ spec:
   - Ingress
   - Egress
   ingress: []
+{{- if $isVault }}
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: vault
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: vault
+          component: server
+    ports:
+    - protocol: TCP
+      port: 8200
+{{- else }}
   egress: []
+{{- end }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

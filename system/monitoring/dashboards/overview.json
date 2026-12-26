@@ -208,7 +208,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((time() - min(homelab:backup_last_success_timestamp_seconds{namespace!=\"crafty-controller\"})) / 86400) and on() (count(homelab:backup_last_success_timestamp_seconds{namespace!=\"crafty-controller\"}) == 3)",
+          "expr": "((time() - min(homelab:backup_last_success_timestamp_seconds{namespace!=\"crafty-controller\"})) / 86400) and on() (count(homelab:backup_last_success_timestamp_seconds{namespace!=\"crafty-controller\"}) == 4)",
           "legendFormat": "",
           "range": false,
           "instant": true
