@@ -17,6 +17,8 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      VALIDATION_TERRAFORM_MIRROR: ${{ github.workspace }}/.cache/terraform-providers
     steps:
       - name: Check out repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5e # v4
@@ -93,8 +95,36 @@ jobs:
           path: .cache/downloads
           key: ${{ steps.downloads-cache.outputs.cache-primary-key }}
 
+      - name: Restore Helm charts
+        id: helm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/helm
+          key: validation-helm-v1-${{ hashFiles('aqua.yaml', 'scripts/validation-helm.sh', '**/Chart.yaml', '**/Chart.lock', 'system/bootstrap.yaml', 'system/monitoring/kustomization.yaml', 'system/backup-operator/kustomization.yaml') }}
+
+      - name: Restore Terraform providers
+        id: terraform-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/terraform-providers
+          key: validation-terraform-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('aqua.yaml', 'scripts/validation-terraform-init.sh', 'terraform/**/.terraform.lock.hcl') }}
+
       - name: Validate repository
         run: make validate
+
+      - name: Save Helm charts
+        if: steps.helm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/helm
+          key: ${{ steps.helm-cache.outputs.cache-primary-key }}
+
+      - name: Save Terraform providers
+        if: steps.terraform-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/terraform-providers
+          key: ${{ steps.terraform-cache.outputs.cache-primary-key }}
 
       - name: Check OpenSpec changes are archived
         if: github.event_name == 'pull_request'
