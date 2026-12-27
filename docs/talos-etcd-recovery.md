@@ -1,7 +1,7 @@
 # Talos and etcd recovery
 
 `homelab-prod` has one control plane (`10.0.70.11`) and one worker
-(`10.0.70.12`), running Talos 1.14.9 / Kubernetes 1.34.0 / etcd 3.7.5.
+(`10.0.70.12`), running Talos 1.14.9 / Kubernetes 1.36.8 / etcd 3.7.5.
 An etcd snapshot contains Kubernetes objects and Secrets, including sealing keys.
 It does not contain PVC contents or the Talos configuration needed to rebuild a
 machine. Preserve the snapshot and both complete machine configurations together.
@@ -14,8 +14,8 @@ SHA-256 manifest before success is recorded. After verification, restic retains
 the last 30 days of `talos-etcd` snapshots and always keeps the latest copy,
 then prunes unreferenced data. Retention groups by archive paths across hosts,
 so controller-created and Houston-created copies share the same policy.
-Take an additional copy before Kubernetes or control-plane changes and as part of a
-[Talos upgrade](talos-upgrade.md).
+Take an additional copy before control-plane changes and as part of a
+[Kubernetes](kubernetes-upgrade.md) or [Talos](talos-upgrade.md) upgrade.
 Encrypted copies live in `/srv/terraform/backups/talos` on Houston's SSD, owned by
 `capcom` with mode `700`, independently of the application REST-server repositories
 and their 90 GiB limit. Access and the encryption password must work without

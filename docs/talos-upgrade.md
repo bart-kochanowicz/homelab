@@ -3,7 +3,7 @@
 Upgrade one minor version at a time, always to its latest patch: Sidero tests
 migrations only between adjacent minors. Read the release notes of every version on
 the way, and check that Talos supports the running Kubernetes and that Cilium
-supports the new kernel. Kubernetes is upgraded separately.
+supports the new kernel. [Kubernetes](kubernetes-upgrade.md) is upgraded separately.
 
 Each node reboots once and takes about two minutes. While the control plane restarts, the API
 is down for about a minute and the private gateways may refuse connections for two or three.
