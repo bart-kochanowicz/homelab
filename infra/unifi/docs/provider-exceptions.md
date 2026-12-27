@@ -13,6 +13,7 @@ network overrides, write-only credentials and administrator-managed settings.
 | Disabled PPSK keys | The provider omits disabled keys from state. Check the controller for retained keys and clear them when revoking PPSK access. | Administrator |
 | Device ports | Declared overrides replace each port entry. Undeclared ports are preserved, but the provider sends the complete override array. | Terraform |
 | Firewall order | Policy indices are read-only. Allow/reply rules must sit above their zone-pair denies; new rules may need manual reordering. | Administrator |
+| Object identifiers | Network 11 gives firewall zones, policies, AP groups and DNS records new IDs. The provider finds them again by name (DNS records by name, type and value) only while exactly one object matches, so never create a second one with the same name in the UI. | Terraform |
 | Firewall client targets | Network 10.6.106 rejects `CLIENT` destinations. Rules use `CLIENT` sources and explicit destination IPv4 addresses, including replies. | Terraform |
 | WireGuard zone | Network 10.6.106 keeps the server network in built-in `Vpn`. Rules scope access to the VPN pool and override built-in permissions. | Terraform / controller |
 | WireGuard server key | If UniFi omits `wireguard_public_key`, derive it from the existing private key with `OJFord/wireguard`. Both copies remain in protected state. | Terraform / controller |

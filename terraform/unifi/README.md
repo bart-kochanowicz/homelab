@@ -57,6 +57,11 @@ Update devices by hand in UniFi while someone is at the worker, then check that 
 nodes are `Ready`. The gateway's own UniFi OS and application updates have separate
 settings in the console, outside Terraform.
 
+Before a UniFi Network update, check that the Terraform provider supports the new
+version, and update the provider first. After the update, run a plan and check that
+every Terraform-managed firewall policy is still enabled and keeps its source and
+destination. Do not approve a plan that creates or destroys objects nobody changed.
+
 ## Wi-Fi and DNS
 
 | SSID | Security | Bands | VLAN |
