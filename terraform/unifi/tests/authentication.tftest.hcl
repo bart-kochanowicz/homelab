@@ -69,7 +69,7 @@ override_resource {
 }
 
 override_resource {
-  target = module.reservations.unifi_client.this["moonlightos"]
+  target = module.reservations.unifi_client.this["skylab"]
   values = { id = "02:00:00:00:00:41", mac = "02:00:00:00:00:41" }
 }
 
@@ -113,7 +113,7 @@ variables {
     worker-01         = "02:00:00:00:00:12"
     front-door-camera = "02:00:00:00:00:51"
     lg-tv             = "02:00:00:00:00:40"
-    moonlightos       = "02:00:00:00:00:41"
+    skylab            = "02:00:00:00:00:41"
     office-light      = "02:00:00:00:00:53"
     sonoff-zigbee     = "02:00:00:00:00:52"
     tv-ambient        = "02:00:00:00:00:50"
@@ -161,8 +161,8 @@ run "local_authentication" {
       local.dhcp_reservations["sonoff-zigbee"].mac == var.infrastructure_macs["sonoff-zigbee"] &&
       issensitive(local.dhcp_reservations["lg-tv"].mac) &&
       local.dhcp_reservations["lg-tv"].mac == var.infrastructure_macs["lg-tv"] &&
-      issensitive(local.dhcp_reservations["moonlightos"].mac) &&
-      local.dhcp_reservations["moonlightos"].mac == var.infrastructure_macs["moonlightos"] &&
+      issensitive(local.dhcp_reservations["skylab"].mac) &&
+      local.dhcp_reservations["skylab"].mac == var.infrastructure_macs["skylab"] &&
       issensitive(local.dhcp_reservations["office-light"].mac) &&
       local.dhcp_reservations["office-light"].mac == var.infrastructure_macs["office-light"]
     )
@@ -194,7 +194,7 @@ run "reject_duplicate_infrastructure_mac" {
       worker-01         = "02:00:00:00:00:11"
       front-door-camera = "02:00:00:00:00:51"
       lg-tv             = "02:00:00:00:00:40"
-      moonlightos       = "02:00:00:00:00:41"
+      skylab            = "02:00:00:00:00:41"
       office-light      = "02:00:00:00:00:53"
       sonoff-zigbee     = "02:00:00:00:00:52"
       tv-ambient        = "02:00:00:00:00:50"
@@ -216,7 +216,7 @@ run "reject_invalid_infrastructure_mac" {
       worker-01         = "not-a-mac"
       front-door-camera = "02:00:00:00:00:51"
       lg-tv             = "02:00:00:00:00:40"
-      moonlightos       = "02:00:00:00:00:41"
+      skylab            = "02:00:00:00:00:41"
       office-light      = "02:00:00:00:00:53"
       sonoff-zigbee     = "02:00:00:00:00:52"
       tv-ambient        = "02:00:00:00:00:50"
@@ -261,7 +261,7 @@ run "client_output_when_controller_omits_public_key" {
       strcontains(config, "10.0.40.119/32") == (peer == "macbook-01") &&
       !strcontains(config, "10.0.40.0/24") && !strcontains(config, "0.0.0.0/0")
     ])
-    error_message = "Only macbook-01's settings may route the Moonlight client, as a host route; no settings may route Home or everything."
+    error_message = "Only macbook-01's settings may route Skylab, as a host route; no settings may route Home or everything."
   }
 }
 

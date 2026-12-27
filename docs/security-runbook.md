@@ -682,7 +682,7 @@ dashboard instead of the given path on current iOS. The notification opens the p
 
 ### Moonlight console
 
-The MoonlightOS client (a TV kiosk in Home, `moonlightos.thecavespace.net`) makes one
+The MoonlightOS client (a TV kiosk on Skylab in Home, `skylab.thecavespace.net`) makes one
 button out of the game pad: when it wakes, the Sunshine PC (`windowspc-01`, Admin) wakes
 and the LG TV comes on showing the client's HDMI input; when it sleeps, the TV may turn
 off and the PC go to sleep. The client and `apps/home-assistant/config/packages/moonlight_console.yaml` share

@@ -116,3 +116,31 @@ moved {
   from = module.devices.unifi_device.this["flex-8"]
   to   = module.devices.unifi_device.this["switch-rack"]
 }
+
+# The Moonlight client's host is named Skylab. New policies would land below the
+# denies, so these keep the existing ones and their order.
+
+moved {
+  from = module.reservations.unifi_client.this["moonlightos"]
+  to   = module.reservations.unifi_client.this["skylab"]
+}
+
+moved {
+  from = module.firewall.unifi_firewall_policy.allow["admin-moonlightos-ssh"]
+  to   = module.firewall.unifi_firewall_policy.allow["admin-skylab-ssh"]
+}
+
+moved {
+  from = module.firewall.unifi_firewall_policy.reply["admin-moonlightos-ssh"]
+  to   = module.firewall.unifi_firewall_policy.reply["admin-skylab-ssh"]
+}
+
+moved {
+  from = module.firewall.unifi_firewall_policy.allow["vpn-moonlightos-ssh"]
+  to   = module.firewall.unifi_firewall_policy.allow["vpn-skylab-ssh"]
+}
+
+moved {
+  from = module.firewall.unifi_firewall_policy.reply["vpn-moonlightos-ssh"]
+  to   = module.firewall.unifi_firewall_policy.reply["vpn-skylab-ssh"]
+}
