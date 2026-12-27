@@ -114,7 +114,7 @@ networks, plus the narrow exceptions its SecurityPolicy names.
 - **THEN** the gateway denies the request
 
 ### Requirement: Scoped WireGuard access to Skylab
-Skylab is the standalone host behind the `moonlightos` DHCP reservation. The
+Skylab is the standalone host behind the `skylab` DHCP reservation. The
 router SHALL admit WireGuard into the Home network only from peers granted SSH to
 Skylab, and only to TCP `22` at Skylab's reserved address, with stateful replies.
 Every other peer, port and Home device SHALL stay denied.

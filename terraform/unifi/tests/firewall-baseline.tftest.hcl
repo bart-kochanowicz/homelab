@@ -61,7 +61,7 @@ override_resource {
 }
 
 override_resource {
-  target = module.reservations.unifi_client.this["moonlightos"]
+  target = module.reservations.unifi_client.this["skylab"]
   values = { id = "02:00:00:00:00:41", mac = "02:00:00:00:00:41" }
 }
 
@@ -111,7 +111,7 @@ variables {
     worker-01         = "02:00:00:00:00:12"
     front-door-camera = "02:00:00:00:00:51"
     lg-tv             = "02:00:00:00:00:40"
-    moonlightos       = "02:00:00:00:00:41"
+    skylab            = "02:00:00:00:00:41"
     office-light      = "02:00:00:00:00:53"
     sonoff-zigbee     = "02:00:00:00:00:52"
     tv-ambient        = "02:00:00:00:00:50"
@@ -207,7 +207,7 @@ run "least_privilege_access_matrix" {
             rule.destination.ips == [local.dhcp_reservations["lg-tv"].ip] &&
             rule.destination.ports == "9922,9991", false
             )) || (rule.destination.zone == "orbit" && try(
-            rule.destination.ips == [local.dhcp_reservations["moonlightos"].ip] &&
+            rule.destination.ips == [local.dhcp_reservations["skylab"].ip] &&
             rule.destination.ports == "22", false
           ))
         ))
@@ -216,7 +216,7 @@ run "least_privilege_access_matrix" {
       local.firewall_rules.admin-management.destination.zone == "mission-control" &&
       local.firewall_rules.admin-gateway.destination.zone == "gateway"
     )
-    error_message = "Admin may reach only the exact SONOFF console, camera SSH, LG Developer Mode and Moonlight client SSH ports in client networks."
+    error_message = "Admin may reach only the exact SONOFF console, camera SSH, LG Developer Mode and Skylab SSH ports in client networks."
   }
   assert {
     condition = alltrue([
@@ -246,14 +246,14 @@ run "least_privilege_access_matrix" {
   }
 }
 
-run "admin_home_access_is_limited_to_the_tv_and_moonlight_client" {
+run "admin_home_access_is_limited_to_the_tv_and_skylab" {
   command = plan
 
   assert {
     condition = (
       toset([for name, rule in local.firewall_rules : name
         if rule.source.zone == "apollo" && rule.destination.zone == "orbit"
-      ]) == toset(["admin-lg-devmode", "admin-moonlightos-ssh"]) &&
+      ]) == toset(["admin-lg-devmode", "admin-skylab-ssh"]) &&
       local.firewall_rules.admin-lg-devmode.destination.ips == ["10.0.40.107"] &&
       local.firewall_rules.admin-lg-devmode.destination.ports == "9922,9991" &&
       local.firewall_rules.admin-lg-devmode.protocol == "tcp" &&
@@ -263,31 +263,31 @@ run "admin_home_access_is_limited_to_the_tv_and_moonlight_client" {
       !try(local.firewall_rules.admin-lg-devmode.source.invert_ips, false) &&
       !try(local.firewall_rules.admin-lg-devmode.destination.invert_ips, false)
     )
-    error_message = "Admin may reach Home only through LG Developer Mode on the TV and SSH on the Moonlight client; the TV rule must allow only SSH and Key Server, with stateful replies."
+    error_message = "Admin may reach Home only through LG Developer Mode on the TV and SSH on Skylab; the TV rule must allow only SSH and Key Server, with stateful replies."
   }
 }
 
-run "admin_reaches_the_moonlight_client_only_over_ssh" {
+run "admin_reaches_skylab_only_over_ssh" {
   command = plan
 
   assert {
     condition = (
-      local.dhcp_reservations["moonlightos"].network == "orbit" &&
-      local.dhcp_reservations["moonlightos"].ip == "10.0.40.119" &&
-      local.dhcp_reservations["moonlightos"].allow_dynamic_pool &&
-      local.private_dns_records["moonlightos"].name == "moonlightos.thecavespace.net" &&
-      local.private_dns_records["moonlightos"].address == local.dhcp_reservations["moonlightos"].ip &&
+      local.dhcp_reservations["skylab"].network == "orbit" &&
+      local.dhcp_reservations["skylab"].ip == "10.0.40.119" &&
+      local.dhcp_reservations["skylab"].allow_dynamic_pool &&
+      local.private_dns_records["skylab"].name == "skylab.thecavespace.net" &&
+      local.private_dns_records["skylab"].address == local.dhcp_reservations["skylab"].ip &&
       toset([for name, rule in local.firewall_rules : name
         if contains(try(rule.source.ips, []), "10.0.40.119") || contains(try(rule.destination.ips, []), "10.0.40.119")
-      ]) == toset(["admin-moonlightos-ssh", "vpn-moonlightos-ssh"]) &&
-      local.firewall_rules.admin-moonlightos-ssh.source == { zone = "apollo" } &&
-      local.firewall_rules.admin-moonlightos-ssh.destination == { zone = "orbit", ips = ["10.0.40.119"], ports = "22" } &&
-      local.firewall_rules.admin-moonlightos-ssh.protocol == "tcp" &&
-      local.firewall_rules.admin-moonlightos-ssh.ip_version == "IPV4" &&
-      try(local.firewall_rules.admin-moonlightos-ssh.reply, true) &&
-      try(local.firewall_rules.admin-moonlightos-ssh.track_state, true)
+      ]) == toset(["admin-skylab-ssh", "vpn-skylab-ssh"]) &&
+      local.firewall_rules.admin-skylab-ssh.source == { zone = "apollo" } &&
+      local.firewall_rules.admin-skylab-ssh.destination == { zone = "orbit", ips = ["10.0.40.119"], ports = "22" } &&
+      local.firewall_rules.admin-skylab-ssh.protocol == "tcp" &&
+      local.firewall_rules.admin-skylab-ssh.ip_version == "IPV4" &&
+      try(local.firewall_rules.admin-skylab-ssh.reply, true) &&
+      try(local.firewall_rules.admin-skylab-ssh.track_state, true)
     )
-    error_message = "Only Admin and the macbook-01 VPN rule may name the reserved Moonlight client in Home; Admin may initiate only TCP 22, with stateful replies."
+    error_message = "Only Admin and the macbook-01 VPN rule may name the reserved Skylab host in Home; Admin may initiate only TCP 22, with stateful replies."
   }
 }
 
@@ -311,22 +311,22 @@ run "nothing_initiates_connections_to_vpn_peers" {
   }
 }
 
-run "vpn_reaches_home_only_for_moonlight_client_ssh" {
+run "vpn_reaches_home_only_for_skylab_ssh" {
   command = plan
 
   assert {
     condition = (
       toset([for name, rule in local.firewall_rules : name
         if rule.source.zone == "vpn" && rule.destination.zone == "orbit"
-      ]) == toset(["vpn-moonlightos-ssh"]) &&
-      local.vpn_firewall_rules.vpn-moonlightos-ssh.source == { zone = "vpn", ips = ["10.0.100.10"] } &&
-      local.vpn_firewall_rules.vpn-moonlightos-ssh.destination == { zone = "orbit", ips = ["10.0.40.119"], ports = "22" } &&
-      local.vpn_firewall_rules.vpn-moonlightos-ssh.protocol == "tcp" &&
-      local.vpn_firewall_rules.vpn-moonlightos-ssh.ip_version == "IPV4" &&
-      try(local.vpn_firewall_rules.vpn-moonlightos-ssh.reply, true) &&
-      try(local.vpn_firewall_rules.vpn-moonlightos-ssh.track_state, true)
+      ]) == toset(["vpn-skylab-ssh"]) &&
+      local.vpn_firewall_rules.vpn-skylab-ssh.source == { zone = "vpn", ips = ["10.0.100.10"] } &&
+      local.vpn_firewall_rules.vpn-skylab-ssh.destination == { zone = "orbit", ips = ["10.0.40.119"], ports = "22" } &&
+      local.vpn_firewall_rules.vpn-skylab-ssh.protocol == "tcp" &&
+      local.vpn_firewall_rules.vpn-skylab-ssh.ip_version == "IPV4" &&
+      try(local.vpn_firewall_rules.vpn-skylab-ssh.reply, true) &&
+      try(local.vpn_firewall_rules.vpn-skylab-ssh.track_state, true)
     )
-    error_message = "WireGuard may reach Home only from the macbook-01 peer, on TCP 22 of the reserved Moonlight client, with stateful replies."
+    error_message = "WireGuard may reach Home only from the macbook-01 peer, on TCP 22 of the reserved Skylab host, with stateful replies."
   }
 }
 
@@ -559,8 +559,8 @@ run "home_https_uses_only_its_private_gateway" {
         lg-tv = {
           name = "lg-tv.thecavespace.net", address = local.dhcp_reservations["lg-tv"].ip
         }
-        moonlightos = {
-          name = "moonlightos.thecavespace.net", address = local.dhcp_reservations["moonlightos"].ip
+        skylab = {
+          name = "skylab.thecavespace.net", address = local.dhcp_reservations["skylab"].ip
         }
         office-light = {
           name = "office-light.thecavespace.net", address = local.dhcp_reservations["office-light"].ip
@@ -648,13 +648,13 @@ run "vpn_keeps_builtin_membership_and_split_routes" {
         peer == "macbook-01" ? ["10.0.40.119/32"] : []
       ))]) && !contains(keys(local.firewall_rules), "wireguard-handshake")
     )
-    error_message = "Split routes must exclude default/client routes, and only macbook-01 may add the Moonlight client's host route; controller-owned WireGuard handshake rules must not be duplicated."
+    error_message = "Split routes must exclude default/client routes, and only macbook-01 may add Skylab's host route; controller-owned WireGuard handshake rules must not be duplicated."
   }
   assert {
     condition = toset([for peer, routes in local.vpn_client_routes : local.vpn_peers[peer].interface_ip
-      if contains(routes, "${local.dhcp_reservations["moonlightos"].ip}/32")
-    ]) == toset(try(local.vpn_firewall_rules.vpn-moonlightos-ssh.source.ips, []))
-    error_message = "The peers that route the Moonlight client must be exactly the peers its SSH rule admits."
+      if contains(routes, "${local.dhcp_reservations["skylab"].ip}/32")
+    ]) == toset(try(local.vpn_firewall_rules.vpn-skylab-ssh.source.ips, []))
+    error_message = "The peers that route Skylab must be exactly the peers its SSH rule admits."
   }
 }
 
@@ -744,7 +744,7 @@ run "vpn_permissions_require_admin_pool" {
       alltrue([for name, rule in local.vpn_firewall_rules :
         rule.source.zone == "vpn" && rule.source.ips == ["10.0.100.0/24"] && rule.ip_version == "IPV4" &&
         contains(["apollo", "launchpad", "mission-control", "gateway", "external"], rule.destination.zone)
-        if rule.source.zone == "vpn" && name != "vpn-moonlightos-ssh"
+        if rule.source.zone == "vpn" && name != "vpn-skylab-ssh"
       ]) &&
       local.vpn_firewall_rules.vpn-servers.destination.zone == "launchpad" &&
       local.vpn_firewall_rules.vpn-management.destination.zone == "mission-control" &&
@@ -755,7 +755,7 @@ run "vpn_permissions_require_admin_pool" {
       local.vpn_firewall_rules.vpn-internet-icmp-errors.states == ["RELATED"] &&
       !local.vpn_firewall_rules.vpn-internet-icmp-errors.reply
     )
-    error_message = "Only the administrative VPN pool may reach Admin destinations; other private client networks remain excluded, except SSH from macbook-01 to the Moonlight client."
+    error_message = "Only the administrative VPN pool may reach Admin destinations; other private client networks remain excluded, except SSH from macbook-01 to Skylab."
   }
 }
 

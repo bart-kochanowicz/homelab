@@ -146,13 +146,13 @@ in Sunshine on the PC. The PC firewall must allow these ports from
 `10.0.40.0/24`. Sunshine uses its default port family; its web UI (`47990`)
 and cross-VLAN discovery remain unavailable from Home.
 
-The MoonlightOS kiosk (Lenovo M720q) uses its wired port, DHCP reservation
-`10.0.40.119` and private DNS name `moonlightos.thecavespace.net` in Home. The
+Skylab (Lenovo M720q), which runs the MoonlightOS TV kiosk, uses its wired port, DHCP reservation
+`10.0.40.119` and private DNS name `skylab.thecavespace.net` in Home. The
 reservation preserves its dynamic-pool address. It streams through the Sunshine
 rules above. Admin may reach it only on TCP `22` for SSH and Ansible, with
 stateful replies. The `macbook-01` WireGuard peer has the same SSH access
-(`vpn-moonlightos-ssh`); other peers have none, and ping is not forwarded.
-`local.vpn_moonlightos_ssh_peers` in `vpn.tf` lists the peers with this access. It sets
+(`vpn-skylab-ssh`); other peers have none, and ping is not forwarded.
+`local.vpn_skylab_ssh_peers` in `vpn.tf` lists the peers with this access. It sets
 both the rule's sources and the `/32` route in those peers' `AllowedIPs`. A shell on the
 client can connect onward to the rest of Home, so list only devices trusted with that.
 
@@ -202,7 +202,7 @@ Local inputs live in ignored `terraform.tfvars`; Actions reads private secrets:
 | `vpn_peer_public_keys` | `UNIFI_VPN_PEER_PUBLIC_KEYS` |
 
 `infrastructure_macs` includes `windowspc-01`, the LG TV's built-in Ethernet MAC
-(`lg-tv`), the Moonlight client's wired MAC (`moonlightos`), and the Wi-Fi MACs for
+(`lg-tv`), Skylab's wired MAC (`skylab`), and the Wi-Fi MACs for
 `tv-ambient`, `front-door-camera`, `office-light` and the wired MAC for `sonoff-zigbee`. Keep
 local inputs and the private automation repository's `UNIFI_INFRASTRUCTURE_MACS`
 secret consistent before planning.

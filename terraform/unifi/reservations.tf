@@ -24,8 +24,8 @@ locals {
       ip                 = "10.0.40.107"
       allow_dynamic_pool = true
     }
-    moonlightos = {
-      mac                = var.infrastructure_macs["moonlightos"]
+    skylab = {
+      mac                = var.infrastructure_macs["skylab"]
       network            = "orbit"
       ip                 = "10.0.40.119"
       allow_dynamic_pool = true

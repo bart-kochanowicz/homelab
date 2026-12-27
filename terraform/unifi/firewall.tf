@@ -152,12 +152,12 @@ locals {
         source      = { zone = "apollo" }
         destination = { zone = local.dhcp_reservations["lg-tv"].network, ips = [local.dhcp_reservations["lg-tv"].ip], ports = "9922,9991" }
       }
-      admin-moonlightos-ssh = {
-        description = "Admin SSH and Ansible access to the Moonlight client."
+      admin-skylab-ssh = {
+        description = "Admin SSH and Ansible access to Skylab."
         protocol    = "tcp"
         ip_version  = "IPV4"
         source      = { zone = "apollo" }
-        destination = { zone = local.dhcp_reservations["moonlightos"].network, ips = [local.dhcp_reservations["moonlightos"].ip], ports = "22" }
+        destination = { zone = local.dhcp_reservations["skylab"].network, ips = [local.dhcp_reservations["skylab"].ip], ports = "22" }
       }
       home-sunshine-tcp = {
         description = "Home Moonlight pairing and session setup on the Admin PC."
