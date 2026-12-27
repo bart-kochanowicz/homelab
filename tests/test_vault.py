@@ -20,7 +20,7 @@ class VaultFoundationTest(unittest.TestCase):
                 "vault",
                 "--skip-tests",
                 "--kube-version",
-                "1.34.0",
+                "1.36.8",
             ],
             cwd=ROOT,
             check=True,

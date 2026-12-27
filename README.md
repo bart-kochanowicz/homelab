@@ -64,6 +64,7 @@ your approval, a reviewed Terraform plan or a manual ArgoCD sync.
 | Seal Kubernetes secrets | [Sealed Secrets Web](system/sealed-secrets-web/README.md) |
 | Back up or restore application data | [Application backups](docs/backups.md) |
 | Upgrade Talos | [Talos upgrades](docs/talos-upgrade.md) |
+| Upgrade Kubernetes | [Kubernetes upgrades](docs/kubernetes-upgrade.md) |
 | Recover cluster state or sealing keys | [Talos/etcd](docs/talos-etcd-recovery.md) · [SealedSecrets](docs/sealed-secrets-recovery.md) |
 | Plan and apply Terraform changes | [Terraform and state recovery](terraform/README.md) |
 | Configure Houston | [Ansible and host services](infra/ansible/README.md) |
