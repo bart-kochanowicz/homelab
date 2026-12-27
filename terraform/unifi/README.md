@@ -57,6 +57,14 @@ Update devices by hand in UniFi while someone is at the worker, then check that 
 nodes are `Ready`. The gateway's own UniFi OS and application updates have separate
 settings in the console, outside Terraform.
 
+Before a UniFi Network update, check every resource type used here against the
+provider's changelog and open issues for the new version, and update the provider
+first. The [provider constraints](../../infra/unifi/docs/provider-exceptions.md) name the
+known blockers. After the update, run a plan and check that every Terraform-managed
+firewall policy is still enabled and keeps its source and destination. Do not approve a
+plan that creates or destroys objects nobody changed; import the existing objects under
+their new IDs instead.
+
 ## Wi-Fi and DNS
 
 | SSID | Security | Bands | VLAN |
