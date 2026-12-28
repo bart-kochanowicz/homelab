@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.16.4"
+  required_version = ">= 1.17.3"
 
   required_providers {
     unifi = {
@@ -8,7 +8,7 @@ terraform {
     }
     wireguard = {
       source  = "OJFord/wireguard"
-      version = "0.4.1"
+      version = "0.5.0"
     }
   }
 }
