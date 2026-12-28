@@ -9,11 +9,11 @@ labelled `houston-data`, mounted at `/srv/terraform`.
 | `common` | Warsaw timezone, NTP, security updates and journald limits |
 | `alloy` | Journal forwarding to Loki; collector state on the SSD |
 | `storage` | SSD mount, scheduled TRIM and private Talos recovery directory |
-| `garage` | Garage 2.4.1, `terraform-state` bucket and S3 credentials |
-| `terraform_cli` | Terraform 1.16.4, shared lock and backup tools |
+| `garage` | Garage, `terraform-state` bucket and S3 credentials |
+| `terraform_cli` | Terraform, shared lock and backup tools |
 | `restic_server` | Private TLS endpoint for encrypted application backup repositories |
 | `talos_backup` | Opt-in weekly Talos/etcd capture, encrypted read-back checks and systemd timer |
-| `github_runner` | Private runner 2.339.1 and its systemd service |
+| `github_runner` | Private runner and its systemd service |
 
 ## Configure the host
 
@@ -141,7 +141,7 @@ To change the version:
 
 ## Application backup storage
 
-The opt-in `restic_server` role installs checksum-pinned REST-server 0.15.0.
+The opt-in `restic_server` role installs checksum-pinned REST-server.
 It listens on `10.0.70.10:8444` with TLS 1.3 and bcrypt authentication; systemd
 allows connections only from the two cluster nodes and Houston itself. Private
 repositories isolate the `home-assistant`, `n8n`, `monitoring`, `crafty-controller`

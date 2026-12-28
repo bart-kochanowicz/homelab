@@ -1,4 +1,5 @@
 image:
+  # renovate: datasource=docker depName=ghcr.io/k8up-io/k8up
   tag: v2.16.1@sha256:f59bfa37c51511d5ad67e53816fb55c62d0e6411890e59bb6b965923129f30b5
 k8up:
   timezone: Europe/Warsaw

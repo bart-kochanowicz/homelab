@@ -19,6 +19,7 @@
     argocd_release: argocd
     argocd_chart: argo-cd
     argocd_repo: https://argoproj.github.io/argo-helm
+    # renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
     argocd_version: 10.20.14
 
   tasks:
@@ -78,6 +79,7 @@
           redis:
             image:
               repository: docker.io/library/redis
+              # renovate: datasource=docker depName=docker.io/library/redis
               tag: 8.6.10-alpine@sha256:5624857f9a20b7d187dcf8d14b2aa7a5e4bf853ffb8658ceb83b6dfa74d6ab22
           configs:
             params:
