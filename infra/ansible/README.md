@@ -68,6 +68,26 @@ sudo -u garage-svc garage status
 sudo -u garage-svc garage bucket info terraform-state
 ```
 
+Garage 2.5 and newer cannot be downgraded. Before raising `garage_version`:
+
+1. Check that no Terraform job or local plan is running; the restart does not take
+   the shared lock.
+2. Take a [production snapshot](../../terraform/R2_BACKUP.md#production-snapshot) of
+   every root.
+3. Stop Garage, copy its files and apply only this role:
+
+   ```bash
+   sudo systemctl stop garage.service
+   sudo cp -a /srv/terraform/garage "/srv/terraform/garage-before-$(date +%F)"
+   ```
+
+   ```bash
+   ansible-playbook playbooks/houston.yml --tags garage --ask-become-pass
+   ```
+
+To go back, stop Garage, restore the copy and apply the previous version. Remove the
+copy after the next successful apply and its R2 backup.
+
 ## Terraform and locking
 
 `/usr/local/bin/terraform` requires the SSD and holds `flock` on
@@ -81,7 +101,10 @@ the shared lock. Local plans hold it through SSH. The wrapper locks individual
 commands, not an entire workflow. Inspect `lslocks` and processes if a command
 waits; deleting the lock file breaks coordination.
 
-Update the Ansible Terraform version/checksums and `aqua.yaml` pin together.
+Update the Ansible Terraform version/checksums, the `aqua.yaml` pin and
+`required_version` together. Plans fail while Houston and `main` have different
+versions, so apply the `terraform_cli` role from the pull request's branch just
+before merging it.
 
 ## Actions runner
 

@@ -13,7 +13,7 @@ Some updates wait on the dashboard until someone approves them:
 | Any major version | Read the release notes |
 | n8n minor and major versions | Check that it is the stable release; n8n tags betas as normal versions |
 | Cilium | Plan the `make -C system bootstrap-cilium` rollout |
-| Terraform, Garage, GitHub runner | Before merging, set the new `*_sha256` values in `infra/ansible/inventory/host_vars/houston-01.yml` by hand |
+| Terraform, Garage, GitHub runner | Before merging, set the new `*_sha256` values in `infra/ansible/inventory/host_vars/houston-01.yml` by hand and follow the [Houston guide](../infra/ansible/README.md) |
 | Talos client on Houston | Update it before the nodes: [Talos upgrades](talos-upgrade.md) |
 | Envoy minor versions | Check which versions Envoy Gateway supports |
 

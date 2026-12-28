@@ -62,6 +62,9 @@ With credentials loaded:
 /usr/local/bin/terraform -chdir=terraform/unifi init -input=false -lockfile=readonly \
   -backend-config=../garage.s3.tfbackend && \
 ./scripts/backup-terraform-state.sh terraform/unifi prod/unifi
+/usr/local/bin/terraform -chdir=terraform/crafty init -input=false -lockfile=readonly \
+  -backend-config=../garage.s3.tfbackend && \
+./scripts/backup-terraform-state.sh terraform/crafty prod/crafty
 ```
 
 Each backup returns its R2 object key and SHA256 after byte-for-byte readback.
