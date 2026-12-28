@@ -128,6 +128,7 @@
     group: root
     mode: '0755'
     state: file
+  when: garage_binary_file.stat.exists or not ansible_check_mode
   notify: Restart Garage
 
 - name: Link the pinned Garage binary to a stable CLI path
@@ -137,6 +138,7 @@
     owner: root
     group: root
     state: link
+  when: garage_binary_file.stat.exists or not ansible_check_mode
   notify: Restart Garage
 
 - name: Install localhost-only Garage configuration
@@ -163,3 +165,7 @@
     daemon_reload: true
     enabled: true
     state: started
+
+# A failure in a later role must not leave the old version running behind the new link.
+- name: Restart Garage now if it changed
+  ansible.builtin.meta: flush_handlers
