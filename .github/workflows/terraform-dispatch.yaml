@@ -32,6 +32,8 @@ jobs:
       github.event.workflow_run.head_repository.full_name == 'bart-kochanowicz/homelab' &&
       github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
+    # Holds the dispatch token; only main may use it.
+    environment: terraform-plan
     timeout-minutes: 45
     outputs:
       source_sha: ${{ steps.plan.outputs.source_sha }}
@@ -233,6 +235,7 @@ jobs:
               esac
             done
           }
+          : "${GH_TOKEN:?Set AUTOMATION_DISPATCH_TOKEN}"
           [[ "$(gh api repos/bart-kochanowicz/homelab/git/ref/heads/main --jq .object.sha)" == "$SOURCE_SHA" ]] || {
             printf '%s\n' 'Source main changed. Start a new review workflow.' >&2
             exit 1

@@ -112,6 +112,17 @@ class TerraformRunPollingTests(unittest.TestCase):
 
 
 class TerraformRootDispatchTests(unittest.TestCase):
+    def test_jobs_with_the_dispatch_token_use_a_protected_environment(self):
+        jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+        environments = {
+            name: job.get("environment")
+            for name, job in jobs.items()
+            if "AUTOMATION_DISPATCH_TOKEN" in yaml.safe_dump(job)
+        }
+        self.assertEqual(
+            environments, {"plan": "terraform-plan", "apply": "terraform-production"}
+        )
+
     def test_selected_roots_apply_only_their_saved_plans(self):
         workflow = yaml.safe_load(WORKFLOW.read_text())
         for selection, roots in (
