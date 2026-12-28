@@ -270,8 +270,16 @@ kubectl --kubeconfig "$verified_restore/kubeconfig" get applications -n argocd
 Verify node readiness, Cilium connectivity, SealedSecret reconciliation and the
 applications against their PVC data. ArgoCD does not recreate lost PVC contents;
 use the [application restore procedures](backups.md) for those. Reconcile manual
-bootstrap-managed components and network policies deliberately. Take a new backup
-after successful recovery.
+bootstrap-managed components and network policies deliberately. The recovered
+kubeconfig names its context `admin@homelab-prod`, so pass both to the bootstrap
+targets:
+
+```bash
+KUBECONFIG="$verified_restore/kubeconfig" make -C system bootstrap-cilium \
+  KUBE_CONTEXT=admin@homelab-prod
+```
+
+Take a new backup after successful recovery.
 
 References: [Talos 1.14 recovery](https://docs.siderolabs.com/talos/v1.14/build-and-extend-talos/cluster-operations-and-maintenance/disaster-recovery),
 [etcd revision bump and compaction](https://etcd.io/docs/v3.7/op-guide/recovery/#restoring-with-revision-bump).

@@ -26,7 +26,7 @@ done | sort -k2
 | --- | --- |
 | `system/argocd/` | nothing: `argocd-bootstrap` syncs it automatically and prunes removed Applications (with the resources finalizer, their resources too) |
 | `system/bootstrap.yaml` (ArgoCD Helm release) | `make -C system bootstrap` |
-| `system/cilium/` | `make -C system bootstrap-cilium`, then `cilium status --wait` |
+| `system/cilium/` | `make -C system bootstrap-cilium`, then `cilium status --context homelab-prod --wait` |
 | `system/network-policies/` | manual `network-policies` sync; review drops first |
 | Gateways, MetalLB, Envoy Gateway | sync in order: `gateway-api-crds` → `envoy-gateway-crds` → `metallb-crds` → `network-policies` → `metallb` → `metallb-config` → `envoy-gateway` → `gateways` |
 | `system/backups/`, backup operator | manual `backup-crds`, `backup-operator`, `backups` syncs after storage and credentials are ready |

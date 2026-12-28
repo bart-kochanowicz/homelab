@@ -1,5 +1,6 @@
 """Bootstrap commands must name their cluster instead of using the current context."""
 
+import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -22,6 +23,7 @@ class BootstrapContextTest(unittest.TestCase):
             check=True,
             capture_output=True,
             text=True,
+            env={k: v for k, v in os.environ.items() if k != "KUBE_CONTEXT"},
         )
         lines = result.stdout.replace("\\\n", " ").splitlines()
         return [
@@ -58,9 +60,12 @@ class BootstrapContextTest(unittest.TestCase):
             )
         self.assertEqual(play["vars"]["kube_context"], "homelab-prod")
         for task in play["tasks"]:
-            command = task.get("command", "")
-            if command.startswith("kubectl"):
-                self.assertEqual(command, "kubectl version --client")
+            self.assertNotIn("block", task)
+            for key in ("command", "shell"):
+                self.assertNotIn(f"ansible.builtin.{key}", task)
+                command = str(task.get(key, ""))
+                if "kubectl" in command or "helm" in command:
+                    self.assertEqual(command, "kubectl version --client")
 
 
 if __name__ == "__main__":
