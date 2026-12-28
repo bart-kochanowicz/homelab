@@ -37,7 +37,7 @@ class LoggingTestCase(unittest.TestCase):
                 "Docker is required for native log integration tests"
             )
         try:
-            cls.command("docker", "info", "--format", "{{.ServerVersion}}")
+            security = cls.command("docker", "info", "--format", "{{.SecurityOptions}}")
         except subprocess.CalledProcessError as error:
             raise unittest.SkipTest("Docker daemon is unavailable") from error
         cls.directory = tempfile.TemporaryDirectory(prefix="homelab-logging-")
@@ -45,7 +45,12 @@ class LoggingTestCase(unittest.TestCase):
         cls.path = Path(cls.directory.name)
         cls.path.chmod(0o755)
         cls.containers = []
-        cls.test_user = f"{os.getuid()}:{os.getgid()}"
+        # Files the containers write must belong to the user running the tests, or
+        # the directory cleanup fails. A rootless engine maps that user to 0:0 and
+        # every other container ID to a subordinate one.
+        cls.test_user = (
+            "0:0" if "name=rootless" in security else f"{os.getuid()}:{os.getgid()}"
+        )
         cls.addClassCleanup(cls.cleanup_containers)
         rendered = cls.command(
             "helm", "template", "logging", str(LOGGING), "--namespace", "monitoring"
