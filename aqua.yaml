@@ -4,7 +4,7 @@ registries:
 
 packages:
   - name: astral-sh/uv@0.14.0
-  - name: hashicorp/terraform@v1.16.4
+  - name: hashicorp/terraform@v1.17.3
   - name: kubernetes/kubectl@v1.36.8
   - name: helm/helm@v4.3.3
   - name: kubernetes-sigs/kustomize@kustomize/v5.8.1
