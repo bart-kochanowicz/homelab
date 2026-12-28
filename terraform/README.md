@@ -28,6 +28,18 @@ repeats a [state backup](R2_BACKUP.md) that failed after an apply.
 New plans cancel older runs that still wait for approval. A single-root run
 keeps those of the same commit, because they may cover other roots.
 
+`AUTOMATION_DISPATCH_TOKEN` starts the private runs. Store it only in the
+`terraform-plan` and `terraform-production` environments, both limited to
+`main`; only `terraform-production` has a required reviewer. A workflow on any
+branch could read a repository secret, and GitHub falls back to one without a
+warning when an environment lacks the token. To replace the token, paste the new
+value into both:
+
+```bash
+gh secret set AUTOMATION_DISPATCH_TOKEN --repo bart-kochanowicz/homelab --env terraform-plan
+gh secret set AUTOMATION_DISPATCH_TOKEN --repo bart-kochanowicz/homelab --env terraform-production
+```
+
 The runner reads [private Actions credentials](https://github.com/bart-kochanowicz/homelab-automation#github-configuration).
 Local plans use read-only Garage access;
 deployment runs through Actions.
