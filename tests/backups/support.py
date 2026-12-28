@@ -71,10 +71,12 @@ class PvcBackupTestCase(unittest.TestCase):
         )
 
     def archive_path(self, namespace: str, staging: Path) -> Path:
-        command = shlex.split(self.prebackups[namespace]["spec"]["backupCommand"])
-        self.assertEqual(command[0], "cat")
-        self.assertEqual(len(command), 2)
-        return Path(command[1].replace("/staging", str(staging)))
+        shell = shlex.split(self.prebackups[namespace]["spec"]["backupCommand"])
+        self.assertEqual(shell[:2], ["sh", "-c"])
+        self.assertEqual(len(shell), 3)
+        cat, path, *_ = shlex.split(shell[2])
+        self.assertEqual(cat, "cat")
+        return Path(path.replace("/staging", str(staging)))
 
     def source(self, namespace: str) -> tuple[Path, Path]:
         source, staging = (

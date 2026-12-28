@@ -17,7 +17,9 @@ metadata:
   labels:
     app.kubernetes.io/part-of: homelab-backup
 spec:
-  backupCommand: cat /staging/{{ $archive }}
+  # Kubernetes closes an exec stream as soon as its command ends and drops output
+  # that restic has not read yet (kubernetes/kubernetes#142376), so stay alive.
+  backupCommand: sh -c 'cat /staging/{{ $archive }} && sleep 60'
   fileExtension: {{ ext $archive }}
   pod:
     spec:
