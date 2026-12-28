@@ -5,10 +5,16 @@ KUBE_CONTEXT ?= homelab-prod
 KUBECTL := kubectl --context $(KUBE_CONTEXT)
 HELM := helm --kube-context $(KUBE_CONTEXT)
 
-.PHONY: all install-ansible install-deps bootstrap bootstrap-cilium \
+.PHONY: help install-ansible install-deps bootstrap bootstrap-cilium \
 	clean force-clean setup-from-scratch
 
-all: bootstrap
+# The first target runs when none is named, so it must not change anything.
+help:
+	@echo "These change the live cluster:"
+	@echo "make bootstrap           install or upgrade ArgoCD"
+	@echo "make bootstrap-cilium    install or upgrade Cilium"
+	@echo "make setup-from-scratch  install Ansible, Cilium and ArgoCD"
+	@echo "make clean               delete ArgoCD, its Applications and what they deploy, after a prompt"
 
 setup-from-scratch: install-ansible install-deps bootstrap-cilium bootstrap
 

@@ -32,13 +32,22 @@ KUSTOMIZE_DIRS += system/sealed-secrets-web
 # Kustomizations made only of files on raw.githubusercontent.com.
 REMOTE_CRD_DIRS := system/gateway-api-crds system/metallb-crds
 
-.PHONY: default system validate validate-tools validate-format validate-yaml \
+.PHONY: help system validate validate-tools validate-format validate-yaml \
 	validate-python format-python validate-shell validate-kustomize validate-helm validate-kubernetes validate-gateway-api \
 	validate-cert-manager validate-metallb validate-envoy-gateway validate-backups \
 	validate-security validate-terraform-tests validate-terraform-layout validate-workflows validate-monitoring \
 	validate-openspec validate-worker validation-downloads check-openspec-archived image-inventory scan-images validate-dependencies $(PYTHON_TEST_TARGETS)
 
-default: system
+# The first target runs when none is named, so it must not change anything.
+help:
+	@echo "make validate                  run the repository checks; changes nothing live"
+	@echo "make validate-<name>           run one check, for example validate-python"
+	@echo "make format-python             fix Python imports and formatting"
+	@echo "make scan-images               scan the container images"
+	@echo
+	@echo "These change the live cluster:"
+	@echo "make -C system bootstrap         install or upgrade ArgoCD"
+	@echo "make -C system bootstrap-cilium  install or upgrade Cilium"
 
 system:
 	make -C system bootstrap

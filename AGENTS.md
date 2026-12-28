@@ -41,7 +41,7 @@ formatting.
 version pinned in the `Makefile`.
 Use `make -C system bootstrap` for ArgoCD and `bootstrap-cilium` for Cilium.
 These commands change the cluster; validation does not deploy resources.
-Bare `make` runs bootstrap too.
+Bare `make` only lists the main targets.
 
 ## Workflow
 
