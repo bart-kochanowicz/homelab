@@ -4,7 +4,17 @@
   connection: local
   gather_facts: false
 
+  # Never the current context: it may point to a local test cluster.
+  module_defaults:
+    kubernetes.core.helm:
+      context: "{{ kube_context }}"
+    kubernetes.core.k8s:
+      context: "{{ kube_context }}"
+    kubernetes.core.k8s_info:
+      context: "{{ kube_context }}"
+
   vars:
+    kube_context: homelab-prod
     argocd_namespace: argocd
     argocd_release: argocd
     argocd_chart: argo-cd

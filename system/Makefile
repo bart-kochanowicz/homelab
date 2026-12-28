@@ -1,5 +1,9 @@
 NAMESPACE := argocd
 RELEASE := argocd
+# Never the current context: it may point to a local test cluster.
+KUBE_CONTEXT ?= homelab-prod
+KUBECTL := kubectl --context $(KUBE_CONTEXT)
+HELM := helm --kube-context $(KUBE_CONTEXT)
 
 .PHONY: help install-ansible install-deps bootstrap bootstrap-cilium \
 	clean force-clean setup-from-scratch
@@ -21,24 +25,24 @@ install-deps:
 	ansible-galaxy collection install -r requirements.yml --force
 
 bootstrap: install-deps
-	ansible-playbook bootstrap.yaml -v
+	ansible-playbook bootstrap.yaml -v -e kube_context=$(KUBE_CONTEXT)
 
 bootstrap-cilium:
 	helm dependency build cilium
-	helm upgrade --install cilium cilium \
+	$(HELM) upgrade --install cilium cilium \
 		--namespace kube-system --create-namespace --wait --timeout 15m
 
 clean:
-	@echo "This will delete all ArgoCD resources."
+	@echo "This will delete all ArgoCD resources from $(KUBE_CONTEXT)."
 	@read -p "Type 'yes' to continue: " confirm && [ "$$confirm" = "yes" ]
 	$(MAKE) force-clean
 
 force-clean:
-	kubectl delete applications --all -n $(NAMESPACE) || true
-	kubectl delete applications --all -n default || true
-	kubectl delete applicationsets --all -n $(NAMESPACE) || true
-	helm uninstall $(RELEASE) -n $(NAMESPACE) || true
-	kubectl delete crd applications.argoproj.io appprojects.argoproj.io applicationsets.argoproj.io || true
-	kubectl delete configmap argocd-cm -n $(NAMESPACE) || true
-	kubectl delete secret argocd-initial-admin-secret -n $(NAMESPACE) || true
-	kubectl delete namespace $(NAMESPACE) || true
+	$(KUBECTL) delete applications --all -n $(NAMESPACE) || true
+	$(KUBECTL) delete applications --all -n default || true
+	$(KUBECTL) delete applicationsets --all -n $(NAMESPACE) || true
+	$(HELM) uninstall $(RELEASE) -n $(NAMESPACE) || true
+	$(KUBECTL) delete crd applications.argoproj.io appprojects.argoproj.io applicationsets.argoproj.io || true
+	$(KUBECTL) delete configmap argocd-cm -n $(NAMESPACE) || true
+	$(KUBECTL) delete secret argocd-initial-admin-secret -n $(NAMESPACE) || true
+	$(KUBECTL) delete namespace $(NAMESPACE) || true
