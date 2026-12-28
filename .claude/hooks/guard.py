@@ -365,7 +365,8 @@ def check_make(args: list[str], cwd: str) -> Decision | None:
     at_root = directory == PurePosixPath(cwd) and not makefile
     if at_root and (not targets or {"system", "default"} & set(targets)):
         return deny(
-            "Bare `make` runs ArgoCD bootstrap against the live cluster. "
+            "`make system`, and bare `make` in checkouts with an older Makefile, "
+            "runs ArgoCD bootstrap against the live cluster. "
             "Use `make validate` or a focused target to check changes."
         )
     return None
