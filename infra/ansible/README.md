@@ -122,7 +122,7 @@ gh api repos/bart-kochanowicz/homelab-automation/actions/runners/deprecations/<v
 To change the version:
 
 1. Update `github_runner_version` and both checksums in
-   [houston-01.yml](inventory/host_vars/houston-01.yml), and the table above. The
+   [houston-01.yml](inventory/host_vars/houston-01.yml). The
    archive checksum is in the release notes; the binary one is the SHA-256 of
    `bin/Runner.Listener` in that archive.
 2. When no job is running, stop and unregister the old runner on Houston. Enter a

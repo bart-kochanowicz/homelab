@@ -83,7 +83,7 @@ ANSIBLE_CONFIG=infra/ansible/ansible.cfg uv run --locked ansible-playbook \
 The role installs checksum-pinned talosctl plus Debian's restic and ansible-core,
 and completes a verified backup on first installation or service/credential
 changes before enabling the timer. Apply updates while the service is inactive.
-`talos_backup_version` must not be older than the Talos version on the nodes:
+`talos_backup_release` must not be older than the Talos version on the nodes:
 `talosctl` 1.11 returns a Talos 1.12 configuration as an indented text block, which
 the backup rejects. Raise it and apply this role before upgrading the nodes.
 Credential sources are root-owned under `/etc/talos-backup`; systemd supplies private runtime
