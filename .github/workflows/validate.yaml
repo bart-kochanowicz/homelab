@@ -48,7 +48,7 @@ jobs:
           aqua_pid=$!
           # Only Aqua needs the token to verify downloaded packages.
           unset GITHUB_TOKEN
-          pipx install yamllint==1.37.1 &
+          pipx install yamllint==1.38.0 &
           yamllint_pid=$!
           (sudo apt-get update && sudo apt-get install -y sqlite3) &
           sqlite_pid=$!

@@ -1,23 +1,23 @@
 registries:
   - type: standard
-    ref: v4.433.0
+    ref: v4.611.0
 
 packages:
-  - name: astral-sh/uv@0.13.6
+  - name: astral-sh/uv@0.14.0
   - name: hashicorp/terraform@v1.16.4
   - name: kubernetes/kubectl@v1.36.8
-  - name: helm/helm@v4.2.3
+  - name: helm/helm@v4.3.3
   - name: kubernetes-sigs/kustomize@kustomize/v5.8.1
-  - name: koalaman/shellcheck@v0.11.0
-  - name: yannh/kubeconform@v0.7.0
-  - name: stackrox/kube-linter@v0.7.6
-  - name: aquasecurity/trivy@v0.71.0
-  - name: gitleaks/gitleaks@v8.29.1
-  - name: cilium/cilium-cli@v0.19.4
-  - name: restic/restic@v0.19.0
-  - name: jqlang/jq@jq-1.8.1
-  - name: mikefarah/yq@v4.54.1
+  - name: koalaman/shellcheck@v0.12.0
+  - name: yannh/kubeconform@v0.8.0
+  - name: stackrox/kube-linter@v0.8.3
+  - name: aquasecurity/trivy@v0.77.0
+  - name: gitleaks/gitleaks@v8.30.1
+  - name: cilium/cilium-cli@v0.20.3
+  - name: restic/restic@v0.20.0
+  - name: jqlang/jq@jq-1.8.2
+  - name: mikefarah/yq@v4.55.1
   - name: bitnami-labs/sealed-secrets@v0.41.2
-  - name: cert-manager/cmctl@v2.6.1
+  - name: cert-manager/cmctl@v2.7.0
   - name: prometheus/alertmanager@v0.35.1
   - name: prometheus/prometheus@v3.17.0
