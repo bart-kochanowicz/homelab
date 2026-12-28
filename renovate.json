@@ -68,7 +68,11 @@
         "k8up",
         "ghcr.io/k8up-io/k8up"
       ],
-      "groupName": "K8up"
+      "groupName": "K8up",
+      "separateMajorMinor": false,
+      "prBodyNotes": [
+        "Merge only when this pull request holds the chart, its images and its CRDs from the same release. A part that is too new still waits on the dashboard."
+      ]
     },
     {
       "description": "Keep a chart, its images and its CRDs on one version",
@@ -77,17 +81,25 @@
         "metallb/metallb",
         "quay.io/metallb/**"
       ],
-      "groupName": "MetalLB"
+      "groupName": "MetalLB",
+      "separateMajorMinor": false,
+      "prBodyNotes": [
+        "Merge only when this pull request holds the chart, its images and its CRDs from the same release. A part that is too new still waits on the dashboard."
+      ]
     },
     {
       "description": "Keep a chart, its images and its CRDs on one version",
       "matchPackageNames": [
-        "docker.io/envoyproxy/**",
+        "docker.io/envoyproxy/gateway",
         "gateway-helm",
         "gateway-crds-helm",
         "kubernetes-sigs/gateway-api"
       ],
-      "groupName": "Envoy Gateway"
+      "groupName": "Envoy Gateway",
+      "separateMajorMinor": false,
+      "prBodyNotes": [
+        "Merge only when this pull request holds the chart, its images and its CRDs from the same release. A part that is too new still waits on the dashboard."
+      ]
     },
     {
       "description": "The chart, its CRDs and the sidecar share one change",
@@ -95,7 +107,11 @@
         "kube-prometheus-stack",
         "kiwigrid/k8s-sidecar"
       ],
-      "groupName": "kube-prometheus-stack"
+      "groupName": "kube-prometheus-stack",
+      "separateMajorMinor": false,
+      "prBodyNotes": [
+        "Merge only when this pull request holds the chart, its images and its CRDs from the same release. A part that is too new still waits on the dashboard."
+      ]
     },
     {
       "description": "Loki and Alloy: charts and the images pinned next to them",
@@ -104,7 +120,11 @@
         "alloy",
         "docker.io/grafana/**"
       ],
-      "groupName": "Loki and Alloy"
+      "groupName": "Loki and Alloy",
+      "separateMajorMinor": false,
+      "prBodyNotes": [
+        "Merge only when this pull request holds the chart, its images and its CRDs from the same release. A part that is too new still waits on the dashboard."
+      ]
     },
     {
       "description": "Vault: chart and every image pin",
@@ -113,7 +133,11 @@
         "hashicorp/vault",
         "docker.io/hashicorp/vault"
       ],
-      "groupName": "Vault"
+      "groupName": "Vault",
+      "separateMajorMinor": false,
+      "prBodyNotes": [
+        "Merge only when this pull request holds the chart, its images and its CRDs from the same release. A part that is too new still waits on the dashboard."
+      ]
     },
     {
       "description": "Reloader: both charts and their images",
@@ -121,7 +145,11 @@
         "reloader",
         "ghcr.io/stakater/reloader"
       ],
-      "groupName": "Reloader"
+      "groupName": "Reloader",
+      "separateMajorMinor": false,
+      "prBodyNotes": [
+        "Merge only when this pull request holds the chart, its images and its CRDs from the same release. A part that is too new still waits on the dashboard."
+      ]
     },
     {
       "description": "SealedSecrets: chart and image",
@@ -129,7 +157,11 @@
         "sealed-secrets",
         "docker.io/bitnami/sealed-secrets-controller"
       ],
-      "groupName": "SealedSecrets"
+      "groupName": "SealedSecrets",
+      "separateMajorMinor": false,
+      "prBodyNotes": [
+        "Merge only when this pull request holds the chart, its images and its CRDs from the same release. A part that is too new still waits on the dashboard."
+      ]
     },
     {
       "description": "These applications may migrate their data on the first start",
@@ -181,7 +213,7 @@
       ]
     },
     {
-      "description": "Follow the version on the nodes; see docs/talos-upgrade.md",
+      "description": "Raise the client before the nodes; see docs/talos-upgrade.md",
       "matchPackageNames": [
         "siderolabs/talos"
       ],
@@ -207,11 +239,14 @@
       "matchPackageNames": [
         "docker.io/library/redis"
       ],
-      "matchUpdateTypes": [
-        "major",
-        "minor"
+      "allowedVersions": "/^8\\.6\\./"
+    },
+    {
+      "description": "Offer Envoy patches while a newer minor waits",
+      "matchPackageNames": [
+        "docker.io/envoyproxy/envoy"
       ],
-      "enabled": false
+      "separateMinorPatch": true
     },
     {
       "description": "Envoy Gateway supports only some Envoy minor versions",
@@ -229,6 +264,23 @@
         "docker.io/envoyproxy/envoy"
       ],
       "versioning": "regex:^(?<compatibility>distroless)-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "n8n tags beta releases as normal minor versions; offer patches while a minor waits",
+      "matchPackageNames": [
+        "docker.n8n.io/n8nio/n8n"
+      ],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Check that an n8n minor is the stable release before approving it",
+      "matchPackageNames": [
+        "docker.n8n.io/n8nio/n8n"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "dependencyDashboardApproval": true
     },
     {
       "description": "docker.n8n.io limits anonymous requests; Docker Hub serves the same images",
@@ -249,7 +301,7 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?: packageName=(?<packageName>[^\\s]+))?(?: registryUrl=(?<registryUrl>[^\\s]+))?(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n\\s*[\\w-]+:\\s*\"?(?<currentValue>v?\\d[^\\s@\"]*)@(?<currentDigest>sha256:[a-f0-9]{64})",
         "# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?: packageName=(?<packageName>[^\\s]+))?(?: registryUrl=(?<registryUrl>[^\\s]+))?(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n\\s*[\\w-]+:\\s*\"?(?<currentValue>v?\\d[^\\s@\"]*)\"?\\n\\s*digest:\\s*(?<currentDigest>sha256:[a-f0-9]{64})",
-        "# renovate: datasource=(?<datasource>github-release-attachments) depName=(?<depName>[^\\s]+)(?: packageName=(?<packageName>[^\\s]+))?(?: registryUrl=(?<registryUrl>[^\\s]+))?(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n\\s*[\\w-]+:\\s*\"(?<currentValue>\\d[^\\s@\"]*)\"\\n\\w+_sha256:\\s*(?<currentDigest>[a-f0-9]{64})",
+        "# renovate: datasource=(?<datasource>github-release-attachments) depName=(?<depName>[^\\s]+)\\n\\w+_release:\\s*(?<currentValue>v\\d[^\\s\"]*)\\n\\w+_sha256:\\s*(?<currentDigest>[a-f0-9]{64})",
         "# renovate: datasource=(?<datasource>helm|gitea-releases|github-releases) depName=(?<depName>[^\\s]+)(?: packageName=(?<packageName>[^\\s]+))?(?: registryUrl=(?<registryUrl>[^\\s]+))?(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n\\s*[\\w-]+:\\s*\"?(?<currentValue>v?\\d[^\\s@\"]*)\"?\\n"
       ],
       "matchStringsStrategy": "any"

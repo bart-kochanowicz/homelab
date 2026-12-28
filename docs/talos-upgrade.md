@@ -17,7 +17,7 @@ one to three minutes and **leaves Vault sealed**.
 2. Keep USB storage unplugged from the worker. Its Minecraft disk is configured as
    `/dev/sda`, a name that a USB drive can take.
 3. Have two Vault unseal shares ready, and stop running Minecraft servers in Crafty.
-4. Raise `talos_backup_version` first if it is older than the target, then
+4. Raise `talos_backup_release` first if it is older than the target, then
    [apply the role](talos-etcd-recovery.md#enable-scheduled-backups).
 5. Run `talos-etcd-backup.service` on Houston and require `Result=success`. Then stop
    `talos-etcd-backup.timer`, so that no backup meets a rebooting API.

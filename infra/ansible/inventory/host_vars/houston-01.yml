@@ -13,13 +13,16 @@ github_runner_version: "2.339.1"
 github_runner_archive_sha256: 54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f
 github_runner_binary_sha256: 73b6a2795e74e051cd8e4956c742fd820012eff7d3253d4fa1a459f4d2653335
 github_runner_repository_url: https://github.com/bart-kochanowicz/homelab-automation
-# renovate: datasource=github-release-attachments depName=restic/rest-server extractVersion=^v(?<version>.+)$
-restic_server_version: "0.15.0"
+# renovate: datasource=github-release-attachments depName=restic/rest-server
+restic_server_release: v0.15.0
 restic_server_archive_sha256: 822e3d7211077305ec358a8c6548ef46307ae53f71bc6a4a6da72ac53e35e007
+restic_server_version: "{{ restic_server_release[1:] }}"
 alloy_enabled: true
-# renovate: datasource=github-release-attachments depName=grafana/alloy extractVersion=^v(?<version>.+)$
-alloy_version: "1.21.2"
+# renovate: datasource=github-release-attachments depName=grafana/alloy
+alloy_release: v1.21.2
 alloy_archive_sha256: 1eadb46a0640127184250173acd9b4145e4d590680db37ffe66fa8afd07f04cf
-# renovate: datasource=github-release-attachments depName=siderolabs/talos extractVersion=^v(?<version>.+)$
-talos_backup_version: "1.14.9"
+alloy_version: "{{ alloy_release[1:] }}"
+# renovate: datasource=github-release-attachments depName=siderolabs/talos
+talos_backup_release: v1.14.9
 talos_backup_binary_sha256: 08a909d44f01b9e808734cef4d06c8968b98c4518af2a26f98bcbd21c7e112f8
+talos_backup_version: "{{ talos_backup_release[1:] }}"
