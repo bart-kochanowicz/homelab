@@ -1,7 +1,9 @@
 """Check that agent skills, subagents, hooks and OpenSpec are wired together."""
 
 import json
+import os
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -108,6 +110,20 @@ class SettingsTests(unittest.TestCase):
         allow = self.settings["permissions"]["allow"]
         self.assertIn("Bash(make validate*)", allow)
         self.assertNotIn("Bash(make validate:*)", allow)
+
+
+class MakefileTests(unittest.TestCase):
+    def test_bare_make_only_prints_help(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("MAKE")}
+        for directory in (ROOT, ROOT / "system"):
+            with self.subTest(directory=directory.name):
+                # A dry run, so a regression cannot reach the cluster from here.
+                commands = subprocess.check_output(
+                    ["make", "--dry-run"], cwd=directory, env=env, text=True
+                ).splitlines()
+                self.assertTrue(commands)
+                for command in commands:
+                    self.assertRegex(command, r"^echo( \"[^\"`$]*\")?$")
 
 
 class OpenSpecTests(unittest.TestCase):

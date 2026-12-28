@@ -36,7 +36,7 @@ detection. It does not deploy resources or require cluster credentials.
 `make scan-images` separately scans rendered container images from registries.
 See [tests and VS Code setup](tests/README.md) for focused checks and formatting.
 
-Use `make validate` explicitly: bare `make` runs ArgoCD bootstrap.
+Use `make validate` explicitly: bare `make` only lists the main targets.
 
 ## Working with coding agents
 
