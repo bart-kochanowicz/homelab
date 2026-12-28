@@ -141,7 +141,7 @@ To change the version:
 
 ## Application backup storage
 
-The opt-in `restic_server` role installs checksum-pinned REST-server 0.14.0.
+The opt-in `restic_server` role installs checksum-pinned REST-server 0.15.0.
 It listens on `10.0.70.10:8444` with TLS 1.3 and bcrypt authentication; systemd
 allows connections only from the two cluster nodes and Houston itself. Private
 repositories isolate the `home-assistant`, `n8n`, `monitoring`, `crafty-controller`
