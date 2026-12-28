@@ -846,8 +846,10 @@ power > Traces**) shows each step. A wrong ID also prints `200` but leaves no tr
 ## Bootstrap and platform changes
 
 Install the tools in [`aqua.yaml`](../aqua.yaml), plus Talos and Ansible with
-the Kubernetes Python client. Commands run from the repository root and use
-the current `KUBECONFIG`; verify its context before deploying:
+the Kubernetes Python client. Commands run from the repository root. The `make -C system`
+targets use the `homelab-prod` context from the current `KUBECONFIG`, whichever context is
+selected; add `KUBE_CONTEXT=NAME` for another cluster. Other commands use the selected
+context, so check it first:
 
 ```bash
 kubectl config current-context
