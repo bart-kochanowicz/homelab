@@ -1,7 +1,52 @@
 import json
+import os
+import shlex
+import subprocess
 import tarfile
+from pathlib import Path
 
 from .support import DATABASES, PvcBackupTestCase
+
+
+class PvcStreamTests(PvcBackupTestCase):
+    def stream(
+        self, namespace: str, staging: Path
+    ) -> tuple[subprocess.CompletedProcess[bytes], list[str]]:
+        """Run the backup command with a `sleep` that only records its argument."""
+        commands, waits = staging / "bin", staging / "waits"
+        commands.mkdir()
+        sleep = commands / "sleep"
+        sleep.write_text(f"#!/bin/sh\necho \"$1\" >> '{waits}'\n")
+        sleep.chmod(0o700)
+        command = self.prebackups[namespace]["spec"]["backupCommand"]
+        result = subprocess.run(
+            shlex.split(command.replace("/staging", str(staging))),
+            env=os.environ | {"PATH": f"{commands}{os.pathsep}{os.environ['PATH']}"},
+            capture_output=True,
+            timeout=30,
+        )
+        return result, waits.read_text().split() if waits.exists() else []
+
+    def test_stream_stays_open_after_the_whole_archive_was_written(self):
+        content = bytes(range(256)) * 4096
+        for namespace in self.prebackups:
+            with self.subTest(namespace=namespace):
+                staging = self.root / namespace
+                staging.mkdir()
+                self.archive_path(namespace, staging).write_bytes(content)
+                result, waits = self.stream(namespace, staging)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, content)
+                self.assertEqual(waits, ["60"])
+
+    def test_unreadable_archive_fails_the_backup(self):
+        for namespace in self.prebackups:
+            with self.subTest(namespace=namespace):
+                staging = self.root / namespace
+                staging.mkdir()
+                result, waits = self.stream(namespace, staging)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(waits, [])
 
 
 class PvcPreparationTests(PvcBackupTestCase):

@@ -27,6 +27,12 @@ normal operation and do not form an atomic application-wide snapshot. Preparatio
 has a 4 GiB staging limit for both intermediate and final archives and does not
 change PVC ownership.
 
+Each backup waits 60 seconds after it has sent its archive. Kubernetes closes an
+`exec` stream as soon as the command ends and
+[drops output that was not read yet](https://github.com/kubernetes/kubernetes/issues/142376).
+The K8up pod then logs `streaming data failed` and starts again. Keep the wait until
+the running Kubernetes and containerd versions both contain the fix.
+
 Vault's backup runs in its own `vault-backup` namespace, because K8up may execute
 commands in every pod of a namespace it backs up. It never touches Vault's volumes.
 The preparation pod signs in with a short-lived service account token, asks Vault
