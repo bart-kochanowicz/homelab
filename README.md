@@ -63,6 +63,7 @@ your approval, a reviewed Terraform plan or a manual ArgoCD sync.
 | Use dashboards, alerts and logs | [Monitoring](system/monitoring/README.md) · [Logging](system/logging/README.md) |
 | Seal Kubernetes secrets | [Sealed Secrets Web](system/sealed-secrets-web/README.md) |
 | Back up or restore application data | [Application backups](docs/backups.md) |
+| Update dependencies | [Renovate and version pins](docs/dependency-updates.md) |
 | Upgrade Talos | [Talos upgrades](docs/talos-upgrade.md) |
 | Upgrade Kubernetes | [Kubernetes upgrades](docs/kubernetes-upgrade.md) |
 | Recover cluster state or sealing keys | [Talos/etcd](docs/talos-etcd-recovery.md) · [SealedSecrets](docs/sealed-secrets-recovery.md) |

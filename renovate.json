@@ -3,48 +3,313 @@
   "extends": [
     "config:recommended",
     "docker:pinDigests",
-    "helpers:pinGitHubActionDigests"
+    "helpers:pinGitHubActionDigests",
+    "github>aquaproj/aqua-renovate-config#2.16.0"
   ],
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "labels": [
     "dependencies"
   ],
+  "timezone": "Europe/Warsaw",
+  "schedule": [
+    "* 6-22 * * 6"
+  ],
+  "automerge": false,
+  "prConcurrentLimit": 8,
   "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^apps/.+\\.yaml$/",
+      "/^system/.+\\.yaml$/"
+    ]
+  },
+  "ignorePaths": [
+    "system/backups/templates/**",
+    "**/charts/**"
+  ],
   "packageRules": [
     {
-      "description": "Group non-major Kubernetes platform updates",
+      "description": "Major updates wait for approval on the dashboard",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Group the CI actions",
       "matchManagers": [
-        "helmv3",
-        "terraform",
         "github-actions"
       ],
       "matchUpdateTypes": [
         "minor",
         "patch",
+        "pin",
         "digest"
       ],
-      "groupName": "platform dependencies"
+      "groupName": "CI actions"
     },
     {
-      "description": "Require manual review for major and CNI updates",
+      "description": "Group the local command-line tools",
+      "matchFileNames": [
+        "aqua.yaml"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "local tools"
+    },
+    {
+      "description": "Keep a chart, its images and its CRDs on one version",
+      "matchPackageNames": [
+        "k8up",
+        "ghcr.io/k8up-io/k8up"
+      ],
+      "groupName": "K8up"
+    },
+    {
+      "description": "Keep a chart, its images and its CRDs on one version",
+      "matchPackageNames": [
+        "metallb",
+        "metallb/metallb",
+        "quay.io/metallb/**"
+      ],
+      "groupName": "MetalLB"
+    },
+    {
+      "description": "Keep a chart, its images and its CRDs on one version",
+      "matchPackageNames": [
+        "docker.io/envoyproxy/**",
+        "gateway-helm",
+        "gateway-crds-helm",
+        "kubernetes-sigs/gateway-api"
+      ],
+      "groupName": "Envoy Gateway"
+    },
+    {
+      "description": "The chart, its CRDs and the sidecar share one change",
+      "matchPackageNames": [
+        "kube-prometheus-stack",
+        "kiwigrid/k8s-sidecar"
+      ],
+      "groupName": "kube-prometheus-stack"
+    },
+    {
+      "description": "Loki and Alloy: charts and the images pinned next to them",
+      "matchPackageNames": [
+        "loki",
+        "alloy",
+        "docker.io/grafana/**"
+      ],
+      "groupName": "Loki and Alloy"
+    },
+    {
+      "description": "Vault: chart and every image pin",
+      "matchPackageNames": [
+        "vault",
+        "hashicorp/vault",
+        "docker.io/hashicorp/vault"
+      ],
+      "groupName": "Vault"
+    },
+    {
+      "description": "Reloader: both charts and their images",
+      "matchPackageNames": [
+        "reloader",
+        "ghcr.io/stakater/reloader"
+      ],
+      "groupName": "Reloader"
+    },
+    {
+      "description": "SealedSecrets: chart and image",
+      "matchPackageNames": [
+        "sealed-secrets",
+        "docker.io/bitnami/sealed-secrets-controller"
+      ],
+      "groupName": "SealedSecrets"
+    },
+    {
+      "description": "These applications may migrate their data on the first start",
+      "matchPackageNames": [
+        "docker.n8n.io/n8nio/n8n",
+        "ghcr.io/home-assistant/home-assistant",
+        "kube-prometheus-stack",
+        "arcadiatechnology/crafty-4"
+      ],
+      "prBodyNotes": [
+        "This application may migrate its data when it starts. Before merging, follow the image update rules in `docs/backups.md`."
+      ]
+    },
+    {
+      "description": "API versions in manifests are not dependencies",
+      "matchDatasources": [
+        "kubernetes-api"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The CNI needs a planned rollout with make -C system bootstrap-cilium",
       "matchPackageNames": [
         "cilium",
         "cilium/cilium"
       ],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Terraform must match in aqua.yaml, required_version and on Houston, whose checksums are set by hand",
+      "matchPackageNames": [
+        "hashicorp/terraform"
+      ],
+      "groupName": "Terraform CLI",
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": [
+        "Set the matching `*_sha256` values in `infra/ansible/inventory/host_vars/houston-01.yml` by hand before merging."
+      ]
+    },
+    {
+      "description": "Garage and the runner have checksums that Renovate cannot compute",
+      "matchPackageNames": [
+        "Deuxfleurs/garage",
+        "actions/runner"
+      ],
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": [
+        "Set the matching `*_sha256` values in `infra/ansible/inventory/host_vars/houston-01.yml` by hand before merging."
+      ]
+    },
+    {
+      "description": "Follow the version on the nodes; see docs/talos-upgrade.md",
+      "matchPackageNames": [
+        "siderolabs/talos"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Cilium 1.20 is tested up to Kubernetes 1.36; see docs/kubernetes-upgrade.md",
+      "matchPackageNames": [
+        "kubernetes/kubernetes",
+        "kubernetes/kubectl"
+      ],
+      "allowedVersions": "<1.37"
+    },
+    {
+      "description": "Provider updates can change live network state; review each plan on its own",
+      "matchPackageNames": [
+        "ubiquiti-community/unifi"
+      ],
+      "groupName": "UniFi provider"
+    },
+    {
+      "description": "ArgoCD's Redis stays on the chart's release line",
+      "matchPackageNames": [
+        "docker.io/library/redis"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Envoy Gateway supports only some Envoy minor versions",
+      "matchPackageNames": [
+        "docker.io/envoyproxy/envoy"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Envoy tags carry a prefix",
+      "matchPackageNames": [
+        "docker.io/envoyproxy/envoy"
+      ],
+      "versioning": "regex:^(?<compatibility>distroless)-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "docker.n8n.io limits anonymous requests; Docker Hub serves the same images",
+      "matchPackageNames": [
+        "docker.n8n.io/n8nio/n8n"
+      ],
+      "overridePackageName": "docker.io/n8nio/n8n"
     }
   ],
   "customManagers": [
     {
       "customType": "regex",
+      "description": "Values below a renovate comment: a version, alone or with an image digest or a release checksum",
       "managerFilePatterns": [
-        "/(^|/)apps/.+/deployment\\.yaml$/",
-        "/(^|/)system/.+/(deployment|configmap)\\.yaml$/"
+        "/^system/.+\\.yaml$/",
+        "/^infra/ansible/inventory/host_vars/.+\\.yml$/"
       ],
       "matchStrings": [
-        "image:\\s*(?<depName>[^\\s:@]+(?:/[^\\s:@]+)+):(?<currentValue>[^\\s@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"
+        "# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?: packageName=(?<packageName>[^\\s]+))?(?: registryUrl=(?<registryUrl>[^\\s]+))?(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n\\s*[\\w-]+:\\s*\"?(?<currentValue>v?\\d[^\\s@\"]*)@(?<currentDigest>sha256:[a-f0-9]{64})",
+        "# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?: packageName=(?<packageName>[^\\s]+))?(?: registryUrl=(?<registryUrl>[^\\s]+))?(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n\\s*[\\w-]+:\\s*\"?(?<currentValue>v?\\d[^\\s@\"]*)\"?\\n\\s*digest:\\s*(?<currentDigest>sha256:[a-f0-9]{64})",
+        "# renovate: datasource=(?<datasource>github-release-attachments) depName=(?<depName>[^\\s]+)(?: packageName=(?<packageName>[^\\s]+))?(?: registryUrl=(?<registryUrl>[^\\s]+))?(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n\\s*[\\w-]+:\\s*\"(?<currentValue>\\d[^\\s@\"]*)\"\\n\\w+_sha256:\\s*(?<currentDigest>[a-f0-9]{64})",
+        "# renovate: datasource=(?<datasource>helm|gitea-releases|github-releases) depName=(?<depName>[^\\s]+)(?: packageName=(?<packageName>[^\\s]+))?(?: registryUrl=(?<registryUrl>[^\\s]+))?(?: extractVersion=(?<extractVersion>[^\\s]+))?\\n\\s*[\\w-]+:\\s*\"?(?<currentValue>v?\\d[^\\s@\"]*)\"?\\n"
+      ],
+      "matchStringsStrategy": "any"
+    },
+    {
+      "customType": "regex",
+      "description": "Images listed by name in the backup chart",
+      "managerFilePatterns": [
+        "/^system/backups/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "\\n  \\w+: (?<depName>[a-z][^\\s:@]+):(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "CRDs taken from a chart's Git tag",
+      "managerFilePatterns": [
+        "/^system/argocd/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "targetRevision:\\s*(?<depName>kube-prometheus-stack)-(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://prometheus-community.github.io/helm-charts"
+    },
+    {
+      "customType": "regex",
+      "description": "CRDs taken from a chart's Git tag",
+      "managerFilePatterns": [
+        "/^system/argocd/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "targetRevision:\\s*(?<depName>k8up)-(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://k8up-io.github.io/k8up"
+    },
+    {
+      "customType": "regex",
+      "description": "CRD files fetched from GitHub at a release tag",
+      "managerFilePatterns": [
+        "/^system/.+/kustomization\\.yaml$/"
+      ],
+      "matchStrings": [
+        "https://raw\\.githubusercontent\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/(?<currentValue>v\\d+\\.\\d+\\.\\d+)/"
+      ],
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "yamllint in CI",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/validate\\.yaml$/"
+      ],
+      "matchStrings": [
+        "pipx install (?<depName>yamllint)==(?<currentValue>[\\d.]+)"
+      ],
+      "datasourceTemplate": "pypi"
     },
     {
       "customType": "regex",

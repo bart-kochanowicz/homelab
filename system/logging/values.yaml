@@ -9,6 +9,8 @@ loki:
     replicas: 0
   loki:
     image:
+      # renovate: datasource=docker depName=docker.io/grafana/loki
+      tag: 3.7.11
       digest: sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     auth_enabled: false
     podSecurityContext:
@@ -109,6 +111,8 @@ alloy:
       seccompProfile:
         type: RuntimeDefault
   image:
+    # renovate: datasource=docker depName=docker.io/grafana/alloy
+    tag: v1.23.0
     digest: sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
   fullnameOverride: alloy
   namespaceOverride: crafty-controller
