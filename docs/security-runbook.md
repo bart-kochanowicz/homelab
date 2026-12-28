@@ -855,6 +855,13 @@ context, so check it first:
 kubectl config current-context
 ```
 
+Talos names the context of a kubeconfig it generates `admin@homelab-prod`. After a
+rebuild, write it under the usual name, replacing the entry with the old CA:
+
+```bash
+talosctl -n 10.0.70.11 kubeconfig --force --force-context-name homelab-prod
+```
+
 For new Talos machine configurations, use these `talosctl gen config` patch flags
 together with `--talos-version v1.11` and `--kubernetes-version` set to the running
 version; the default is the newest Kubernetes the client knows. The first flag keeps
@@ -889,7 +896,7 @@ and the Kubernetes API are ready, install Cilium before ArgoCD:
 
 ```bash
 make -C system bootstrap-cilium
-cilium status --wait
+cilium status --context homelab-prod --wait
 make -C system bootstrap
 ```
 
